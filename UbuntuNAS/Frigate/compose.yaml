@@ -3,7 +3,7 @@ services:
     image: bluenviron/mediamtx:1.16.3
     container_name: frigate-nest-relay
     # Startup is owned by frigate-stack.service, which verifies the media mount.
-    restart: "no"
+    restart: unless-stopped
     command: ["/mediamtx.yml"]
     volumes:
       - ./nest-transcode/mediamtx.yml:/mediamtx.yml:ro
@@ -57,6 +57,27 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  go2rtc-kiosk-proxy:
+    image: nginx:1.29-alpine
+    container_name: frigate-go2rtc-kiosk-proxy
+    restart: "no"
+    depends_on:
+      frigate:
+        condition: service_healthy
+    ports:
+      - "${FRIGATE_BIND_IP:-192.168.0.10}:1984:1984"
+    volumes:
+      - ./go2rtc-kiosk/nginx.conf:/etc/nginx/nginx.conf:ro
+    secrets:
+      - source: go2rtc_api_htpasswd
+        target: go2rtc_api_htpasswd
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   frigate:
     # Pin the current production version during migration. Upgrade separately.
@@ -121,5 +142,7 @@ secrets:
     file: ${FRIGATE_SECRETS_PATH:-/home/abhi/Docker/Frigate/secrets}/go2rtc_user
   go2rtc_password:
     file: ${FRIGATE_SECRETS_PATH:-/home/abhi/Docker/Frigate/secrets}/go2rtc_password
+  go2rtc_api_htpasswd:
+    file: ${FRIGATE_SECRETS_PATH:-/home/abhi/Docker/Frigate/secrets}/go2rtc_api_htpasswd
   mqtt_password:
     file: ${FRIGATE_SECRETS_PATH:-/home/abhi/Docker/Frigate/secrets}/mqtt_password

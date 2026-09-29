@@ -40,6 +40,14 @@ model:
   labelmap_path: /openvino-model/coco_91cl_bkgr.txt
 
 go2rtc:
+  # Kiosk Satellite consumes the low-bandwidth echo_* streams through the
+  # native go2rtc player. Expose only discovery and WebRTC signalling; do not
+  # expose the editor/config/debug API, which can disclose camera credentials.
+  api:
+    listen: ":1984"
+    allow_paths:
+      - /api/streams
+      - /api/webrtc
   rtsp:
     username: "{FRIGATE_GO2RTC_USER}"
     password: "{FRIGATE_GO2RTC_PASSWORD}"
