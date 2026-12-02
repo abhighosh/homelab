@@ -1,5 +1,5 @@
 ---
-- Status & Control:
+- Status:
     - Uptime Kuma:
         icon: uptime-kuma
         description: Availability and incident monitoring
@@ -90,7 +90,7 @@
         container: ntfy
         showStats: true
 
-- Applications:
+- Home:
     - Frigate:
         icon: frigate
         description: Camera recording and object detection
@@ -122,13 +122,17 @@
         target: _self
         siteMonitor: https://scrypted.abhighosh.co.uk
 
-    - OpenWebUI:
-        icon: open-webui
-        description: Local AI workspace
-        href: https://openwebui.abhighosh.co.uk
+    - Zigbee2MQTT:
+        icon: zigbee2mqtt
+        description: Zigbee devices and pairing
+        href: https://zigbee2mqtt.abhighosh.co.uk
         target: _self
-        siteMonitor: https://openwebui.abhighosh.co.uk
+        siteMonitor: http://zigbee2mqtt:8080
+        server: local-docker
+        container: zigbee2mqtt
+        showStats: true
 
+- Applications:
     - RomM:
         icon: romm
         description: ROM library and browser emulation
@@ -142,6 +146,21 @@
         href: https://syncthing.abhighosh.co.uk
         target: _self
         siteMonitor: https://syncthing.abhighosh.co.uk
+
+    - OpenWebUI:
+        icon: open-webui
+        description: Local AI workspace
+        href: https://openwebui.abhighosh.co.uk
+        target: _self
+        siteMonitor: https://openwebui.abhighosh.co.uk
+
+- Control:
+    - Ubuntu Desktop:
+        icon: mdi-power
+        description: Wake gaming and development PC
+        href: https://homeassistant.abhighosh.co.uk/remote-access/ubuntu-desktop
+        target: _self
+        ping: 192.168.0.180
 
 - Development:
     - VS Code:
@@ -159,6 +178,6 @@
     - SprintSlide Preview:
         icon: ruby-on-rails
         description: SprintSlide development preview
-        href: http://100.118.235.83:7000
+        href: http://100.104.142.83:7000
         target: _self
-        siteMonitor: http://100.118.235.83:7000
+        siteMonitor: http://100.104.142.83:7000

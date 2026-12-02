@@ -1,0 +1,14 @@
+title: Lighting
+path: lighting
+icon: mdi:lightbulb-group-outline
+theme: echo_show_compact
+type: sections
+max_columns: 2
+sections:
+  - type: grid
+    column_span: 2
+    cards:
+      - type: custom:echo-lighting-card
+        guest: true
+        device: 74d1a99da0c7f9574e3bb4367e4c7073
+        grid_options: {columns: 24, rows: auto}

@@ -1,0 +1,15 @@
+title: Remote Access
+views:
+  - title: Ubuntu Desktop
+    path: ubuntu-desktop
+    icon: mdi:desktop-tower-monitor
+    cards:
+      - type: markdown
+        content: >-
+          ## Ubuntu Desktop
+
+          The status below is determined by direct network reachability. Wake
+          can take several seconds to boot the desktop and reconnect it to
+          Tailscale. Sleep safely suspends the current session.
+
+      - !include ubuntu-desktop-controls.yaml

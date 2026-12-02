@@ -1,0 +1,43 @@
+# Sonoff SNZB-01P, repurposed for the master bedroom bedside lamp.
+# Retain its original automation ID to avoid leaving a duplicate behind.
+# Subscribe only to the action topic: also subscribing to
+# the JSON state topic would risk handling the same physical press twice.
+# Keep the IEEE-based MQTT topic stable independently of HA display names.
+automation:
+  - id: ground_floor_hall_button_toggle_ceiling_light
+    alias: Master Bedroom Sonoff Button - Toggle Bedside Lamp
+    description: Single or double press toggles the master bedroom bedside lamp. Hold is unused.
+    mode: single
+    triggers:
+      - trigger: mqtt
+        topic: zigbee2mqtt/0x8c65a3fffef73e63/action
+        payload: single
+      - trigger: mqtt
+        topic: zigbee2mqtt/0x8c65a3fffef73e63/action
+        payload: double
+    actions:
+      - action: light.toggle
+        target:
+          entity_id: light.hue_white_candle_1
+
+  # Hue Smart Button RDM005: unlike ROM001, no raw press event is exposed.
+  # Treat its on/off commands as toggle gestures so operating the wired wall
+  # switch does not leave the remote's alternating state out of sync.
+  - id: ground_floor_hall_hue_button_toggle_ceiling_light
+    alias: Ground Floor Hall Hue Button - Toggle Ceiling Light
+    description: Toggle the hall ceiling light from the Hue RDM005 button.
+    mode: single
+    triggers:
+      - trigger: mqtt
+        topic: zigbee2mqtt/0x001788011063038c/action
+        payload: 'on'
+      - trigger: mqtt
+        topic: zigbee2mqtt/0x001788011063038c/action
+        payload: 'off'
+      - trigger: mqtt
+        topic: zigbee2mqtt/0x001788011063038c/action
+        payload: toggle
+    actions:
+      - action: switch.toggle
+        target:
+          entity_id: switch.ground_floor_hall_ceiling_light

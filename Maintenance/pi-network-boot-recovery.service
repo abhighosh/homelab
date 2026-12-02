@@ -1,0 +1,12 @@
+[Unit]
+Description=Recover Pi DNS and web proxy after delayed network startup
+After=docker.service tailscaled.service network-online.target
+Wants=docker.service tailscaled.service network-online.target
+ConditionPathExists=!/run/pi-network-boot-recovery/complete
+ConditionPathExists=!/run/pi-network-boot-recovery/paused
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pi-network-boot-recovery --recover
+TimeoutStartSec=300
+UMask=0077

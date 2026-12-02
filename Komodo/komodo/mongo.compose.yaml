@@ -9,7 +9,7 @@
 
 services:
   mongo:
-    image: mongo:8.2.9
+    image: mongo:8.2.12
     labels:
       komodo.skip: # Prevent Komodo from stopping with StopAllContainers
     command: --quiet --wiredTigerCacheSizeGB 0.25
@@ -32,7 +32,7 @@ services:
       - database_password
 
   core:
-    image: ghcr.io/moghtech/komodo-core:${COMPOSE_KOMODO_IMAGE_TAG:-2}
+    image: ghcr.io/moghtech/komodo-core:2.3.4
     init: true
     restart: unless-stopped
     depends_on:
@@ -80,7 +80,7 @@ services:
   ## or deploy the Periphery binary with systemd using
   ## https://github.com/moghtech/komodo/tree/main/scripts
   periphery:
-    image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_KOMODO_IMAGE_TAG:-2}
+    image: ghcr.io/moghtech/komodo-periphery:2.3.4
     init: true
     restart: unless-stopped
     depends_on:

@@ -1,0 +1,29 @@
+services:
+  music-assistant:
+    build: .
+    image: homelab/music-assistant:2.10.9-radio-fixes
+    container_name: music-assistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: Europe/London
+      LOG_LEVEL: info
+    volumes:
+      - /srv/music-assistant:/data
+      # Guest/owner local library on the OS SSD, separate from service data.
+      - /srv/media/music:/media/music:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 2m

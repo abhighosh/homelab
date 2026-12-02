@@ -1,0 +1,966 @@
+{
+  "checked_on": "2026-11-01",
+  "scope": [
+    "Pi pi5-01",
+    "ubuntu-nas",
+    "ubuntu-desktop (development containers)"
+  ],
+  "policy": "Read-only registry/release audit; no container images pulled or containers upgraded. Previously running desktop development containers were restarted after OS reboot.",
+  "limitations": [
+    "A changed multiarchitecture index is an update candidate; platform-specific layers and release notes must be reviewed before deployment.",
+    "Pinned tag unchanged does not mean newest release or vulnerability-free.",
+    "Local builds are not public registry images; review/rebuild their bases and dependencies separately.",
+    "This is not a CVE scanner or an application-dependency vulnerability audit."
+  ],
+  "summary": {
+    "containers": 37,
+    "by_host": {
+      "Pi": 16,
+      "NAS": 11,
+      "Desktop": 10
+    },
+    "same_tag_changes": 8
+  },
+  "containers": [
+    {
+      "name": "homeassistant",
+      "image": "homeassistant-hive-fix:2026.7.2-pyhive1.0.10",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "homeassistant-hive-fix@sha256:653d6df2037d623a88e9f0fe4619d8c91d360e041662f25e623c22757656e90a"
+      ],
+      "tags": [
+        "homeassistant-hive-fix:2026.7.2-pyhive1.0.10"
+      ],
+      "version": "2026.7.2",
+      "source": "https://github.com/home-assistant/core",
+      "host": "Pi",
+      "registry_ref": "homeassistant-hive-fix:2026.7.2-pyhive1.0.10",
+      "tag_check": "local build: manual base/application review",
+      "note": "Patched HA base 2026.7.2: review Hive backport before upgrading.",
+      "latest_upstream_release": {
+        "tag": "2026.10.4",
+        "published": "2026-10-24T20:03:14Z",
+        "url": "https://github.com/home-assistant/core/releases/tag/2026.10.4"
+      }
+    },
+    {
+      "name": "voice-speech-to-phrase",
+      "image": "rhasspy/wyoming-speech-to-phrase@sha256:85580e14114b866f5ccd6ed856b0b97f634d8d0936ed7e31edc7822840327422",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "rhasspy/wyoming-speech-to-phrase@sha256:85580e14114b866f5ccd6ed856b0b97f634d8d0936ed7e31edc7822840327422"
+      ],
+      "tags": [
+        "rhasspy/wyoming-speech-to-phrase:latest"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Pi",
+      "registry_ref": "rhasspy/wyoming-speech-to-phrase@sha256:85580e14114b866f5ccd6ed856b0b97f634d8d0936ed7e31edc7822840327422",
+      "remote_digest": "sha256:85580e14114b866f5ccd6ed856b0b97f634d8d0936ed7e31edc7822840327422",
+      "tag_check": "immutable pin also matches upstream latest image digest",
+      "note": "Do not infer from GitHub release alone that this deployed image is outdated; both current latest image digests match the pins."
+    },
+    {
+      "name": "voice-piper",
+      "image": "rhasspy/wyoming-piper@sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "rhasspy/wyoming-piper@sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a"
+      ],
+      "tags": [
+        "rhasspy/wyoming-piper:latest"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Pi",
+      "registry_ref": "rhasspy/wyoming-piper@sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a",
+      "remote_digest": "sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a",
+      "tag_check": "immutable pin also matches upstream latest image digest",
+      "note": "Do not infer from GitHub release alone that this deployed image is outdated; both current latest image digests match the pins.",
+      "latest_upstream_release": {
+        "tag": "v2.5.2",
+        "published": "2026-09-11T20:07:34Z",
+        "url": "https://github.com/OHF-Voice/wyoming-piper/releases/tag/v2.5.2"
+      }
+    },
+    {
+      "name": "open-webui",
+      "image": "ghcr.io/open-webui/open-webui:v0.9.4",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/open-webui/open-webui@sha256:172e1fe0e89af2a07f42f2b1d943f30c8ddd7b9c2e182f3678b4790cdb83abea"
+      ],
+      "tags": [
+        "ghcr.io/open-webui/open-webui:v0.9.4"
+      ],
+      "version": "0.9.4",
+      "source": "https://github.com/open-webui/open-webui",
+      "host": "Pi",
+      "registry_ref": "ghcr.io/open-webui/open-webui:v0.9.4",
+      "remote_digest": "sha256:172e1fe0e89af2a07f42f2b1d943f30c8ddd7b9c2e182f3678b4790cdb83abea",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v0.12.5",
+        "published": "2026-10-29T09:08:03Z",
+        "url": "https://github.com/open-webui/open-webui/releases/tag/v0.12.5"
+      }
+    },
+    {
+      "name": "ntfy",
+      "image": "binwiederhier/ntfy:v2.26.0",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "binwiederhier/ntfy@sha256:a6d335064ae927c4dbef118e1fa39656b3d2e01472b2a82af5915d5cebfe815f"
+      ],
+      "tags": [
+        "binwiederhier/ntfy:v2.26.0"
+      ],
+      "version": null,
+      "source": "https://github.com/binwiederhier/ntfy",
+      "host": "Pi",
+      "registry_ref": "binwiederhier/ntfy:v2.26.0",
+      "remote_digest": "sha256:a6d335064ae927c4dbef118e1fa39656b3d2e01472b2a82af5915d5cebfe815f",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v2.36.0",
+        "published": "2026-10-31T18:15:45Z",
+        "url": "https://github.com/binwiederhier/ntfy/releases/tag/v2.36.0"
+      }
+    },
+    {
+      "name": "mosquitto",
+      "image": "eclipse-mosquitto:2.0.22",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "eclipse-mosquitto@sha256:212f89e1eaeb2c322d6441b64396e3346026674db8fa9c27beac293405c32b3c"
+      ],
+      "tags": [
+        "eclipse-mosquitto:2.0.22"
+      ],
+      "version": "2.0.22",
+      "source": "https://github.com/eclipse-mosquitto/mosquitto",
+      "host": "Pi",
+      "registry_ref": "eclipse-mosquitto:2.0.22",
+      "remote_digest": "sha256:09b62ff32c2e7b64d4b431b9a89236073289b68db273de2b089edeb9b0d92b5c",
+      "tag_check": "current tag changed"
+    },
+    {
+      "name": "homepage",
+      "image": "ghcr.io/gethomepage/homepage:v1.13.1",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/gethomepage/homepage@sha256:d8d784e5090111b6e4c56dfd90e272d2953a2094e87349f647165df0fa6c4401"
+      ],
+      "tags": [
+        "ghcr.io/gethomepage/homepage:v1.13.1"
+      ],
+      "version": "v1.13.1",
+      "source": "https://github.com/gethomepage/homepage",
+      "host": "Pi",
+      "registry_ref": "ghcr.io/gethomepage/homepage:v1.13.1",
+      "remote_digest": "sha256:d8d784e5090111b6e4c56dfd90e272d2953a2094e87349f647165df0fa6c4401",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v2.7.0",
+        "published": "2026-10-23T15:10:35Z",
+        "url": "https://github.com/gethomepage/homepage/releases/tag/v2.7.0"
+      }
+    },
+    {
+      "name": "glances-pi",
+      "image": "nicolargo/glances:4.5.4-full",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "nicolargo/glances@sha256:4b95c50820107884574059741a1a787bfae3b499e8b003be32abc9d756084c06"
+      ],
+      "tags": [
+        "nicolargo/glances:4.5.4-full"
+      ],
+      "version": "v4.5.4",
+      "source": "https://github.com/nicolargo/glances",
+      "host": "Pi",
+      "registry_ref": "nicolargo/glances:4.5.4-full",
+      "remote_digest": "sha256:4b95c50820107884574059741a1a787bfae3b499e8b003be32abc9d756084c06",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v4.5.8",
+        "published": "2026-10-11T19:18:48Z",
+        "url": "https://github.com/nicolargo/glances/releases/tag/v4.5.8"
+      }
+    },
+    {
+      "name": "homepage-docker-proxy",
+      "image": "ghcr.io/tecnativa/docker-socket-proxy:v0.4.2",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/tecnativa/docker-socket-proxy@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476"
+      ],
+      "tags": [
+        "ghcr.io/tecnativa/docker-socket-proxy:v0.4.2"
+      ],
+      "version": "v0.4.2",
+      "source": "https://github.com/Tecnativa/docker-socket-proxy",
+      "host": "Pi",
+      "registry_ref": "ghcr.io/tecnativa/docker-socket-proxy:v0.4.2",
+      "remote_digest": "sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v0.5.0",
+        "published": "2026-07-27T09:28:10Z",
+        "url": "https://github.com/Tecnativa/docker-socket-proxy/releases/tag/v0.5.0"
+      }
+    },
+    {
+      "name": "nginxproxymanager-app-1",
+      "image": "jc21/nginx-proxy-manager:2.14.0",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "jc21/nginx-proxy-manager@sha256:2aa69b382a384b676c0d4f1d6f2eac40ecd478fcf7af1cfb3f9f1d3cd0c81e12"
+      ],
+      "tags": [
+        "jc21/nginx-proxy-manager:2.14.0"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Pi",
+      "registry_ref": "jc21/nginx-proxy-manager:2.14.0",
+      "remote_digest": "sha256:2aa69b382a384b676c0d4f1d6f2eac40ecd478fcf7af1cfb3f9f1d3cd0c81e12",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v2.16.0",
+        "published": "2026-09-24T09:59:08Z",
+        "url": "https://github.com/NginxProxyManager/nginx-proxy-manager/releases/tag/v2.16.0"
+      }
+    },
+    {
+      "name": "komodo-periphery-1",
+      "image": "ghcr.io/moghtech/komodo-periphery:2",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/moghtech/komodo-periphery@sha256:7fb1a4807d125ce036a17d37c940b4001402afcaf342a2c720c98d096b1b54da"
+      ],
+      "tags": [
+        "ghcr.io/moghtech/komodo-periphery:2"
+      ],
+      "version": null,
+      "source": "https://github.com/moghtech/komodo",
+      "host": "Pi",
+      "registry_ref": "ghcr.io/moghtech/komodo-periphery:2",
+      "remote_digest": "sha256:fb4b52961fcce7a31e3776930e422967b6640f653de876f59f26dea243e29beb",
+      "tag_check": "current tag changed",
+      "latest_upstream_release": {
+        "tag": "v2.3.4",
+        "published": "2026-10-22T23:06:48Z",
+        "url": "https://github.com/moghtech/komodo/releases/tag/v2.3.4"
+      }
+    },
+    {
+      "name": "komodo-core-1",
+      "image": "ghcr.io/moghtech/komodo-core:2",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/moghtech/komodo-core@sha256:7afbcfa99674bf3f51539ec3aa7235795e9b994af9b7099a6c4c654d5d8a5b6b"
+      ],
+      "tags": [
+        "ghcr.io/moghtech/komodo-core:2"
+      ],
+      "version": null,
+      "source": "https://github.com/moghtech/komodo",
+      "host": "Pi",
+      "registry_ref": "ghcr.io/moghtech/komodo-core:2",
+      "remote_digest": "sha256:91b2afd7b3bb2abea0ebd3046d65ec457eb1f3d505868d1d60cb0f8562490ef9",
+      "tag_check": "current tag changed",
+      "latest_upstream_release": {
+        "tag": "v2.3.4",
+        "published": "2026-10-22T23:06:48Z",
+        "url": "https://github.com/moghtech/komodo/releases/tag/v2.3.4"
+      }
+    },
+    {
+      "name": "komodo-mongo-1",
+      "image": "mongo:8.2.9",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "mongo@sha256:b679e74db730c6fc4aa7f2b6b0d360692fcc0f045d063cf9283511da732f7ffb"
+      ],
+      "tags": [
+        "mongo:8.2.9"
+      ],
+      "version": "24.04",
+      "source": null,
+      "host": "Pi",
+      "registry_ref": "mongo:8.2.9",
+      "remote_digest": "sha256:b679e74db730c6fc4aa7f2b6b0d360692fcc0f045d063cf9283511da732f7ffb",
+      "tag_check": "current tag unchanged"
+    },
+    {
+      "name": "uptimekuma-UptimeKuma-1",
+      "image": "louislam/uptime-kuma:2",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "louislam/uptime-kuma@sha256:9aeb4e51d038047f414309c77a1af553281ca535723cb88907d907269d0a908e"
+      ],
+      "tags": [
+        "louislam/uptime-kuma:2"
+      ],
+      "version": null,
+      "source": "https://github.com/louislam/uptime-kuma",
+      "host": "Pi",
+      "registry_ref": "louislam/uptime-kuma:2",
+      "remote_digest": "sha256:e88415a90dd2f7efecdbc18de0490aff292764a3ac471531bf1d0481725591bd",
+      "tag_check": "current tag changed",
+      "latest_upstream_release": {
+        "tag": "2.5.9",
+        "published": "2026-10-31T16:03:58Z",
+        "url": "https://github.com/louislam/uptime-kuma/releases/tag/2.5.9"
+      },
+      "application_version": "2.3.2"
+    },
+    {
+      "name": "omada-controller",
+      "image": "mbentley/omada-controller:6.2",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "mbentley/omada-controller@sha256:7936062e9a08a621e4f06fb803f76a1aa4e8fa0e96be5a2065494ade74274536"
+      ],
+      "tags": [
+        "mbentley/omada-controller:6.2"
+      ],
+      "version": null,
+      "source": "https://github.com/mbentley/docker-omada-controller",
+      "host": "Pi",
+      "registry_ref": "mbentley/omada-controller:6.2",
+      "remote_digest": "sha256:022ddbdb865439dae040f3a3960d6ec949c4ecb6b43a0f658a7b1ef186fe7ad8",
+      "tag_check": "current tag changed",
+      "latest_upstream_release": {
+        "tag": "v6.3.0.111",
+        "published": "2026-10-16T21:45:15Z",
+        "url": "https://github.com/mbentley/docker-omada-controller/releases/tag/v6.3.0.111"
+      }
+    },
+    {
+      "name": "adguard-home",
+      "image": "adguard/adguardhome:v0.107.74",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "adguard/adguardhome@sha256:f29c58a91f79387cbbbb042e140814f58e830d457d44af03d662c8df43db9dea"
+      ],
+      "tags": [
+        "adguard/adguardhome:v0.107.74"
+      ],
+      "version": "v0.107.74",
+      "source": "https://github.com/AdguardTeam/AdGuardHome",
+      "host": "Pi",
+      "registry_ref": "adguard/adguardhome:v0.107.74",
+      "remote_digest": "sha256:f29c58a91f79387cbbbb042e140814f58e830d457d44af03d662c8df43db9dea",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v0.107.79",
+        "published": "2026-08-18T15:45:27Z",
+        "url": "https://github.com/AdguardTeam/AdGuardHome/releases/tag/v0.107.79"
+      }
+    },
+    {
+      "name": "komodo-periphery",
+      "image": "ghcr.io/moghtech/komodo-periphery:2.2.0",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/moghtech/komodo-periphery@sha256:7fb1a4807d125ce036a17d37c940b4001402afcaf342a2c720c98d096b1b54da"
+      ],
+      "tags": [
+        "ghcr.io/moghtech/komodo-periphery:2.2.0"
+      ],
+      "version": null,
+      "source": "https://github.com/moghtech/komodo",
+      "host": "NAS",
+      "registry_ref": "ghcr.io/moghtech/komodo-periphery:2.2.0",
+      "remote_digest": "sha256:7fb1a4807d125ce036a17d37c940b4001402afcaf342a2c720c98d096b1b54da",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v2.3.4",
+        "published": "2026-10-22T23:06:48Z",
+        "url": "https://github.com/moghtech/komodo/releases/tag/v2.3.4"
+      }
+    },
+    {
+      "name": "music-assistant",
+      "image": "homelab/music-assistant:2.10.5-radio-fixes",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "homelab/music-assistant@sha256:e7a7670da1db88c0cfbebbefe637894ba2953cb1fbbf38466e2e456931ab1bb6"
+      ],
+      "tags": [
+        "homelab/music-assistant:2.10.5-radio-fixes"
+      ],
+      "version": "2.10.5",
+      "source": "https://github.com/music-assistant/server",
+      "host": "NAS",
+      "registry_ref": "homelab/music-assistant:2.10.5-radio-fixes",
+      "tag_check": "local build: manual base/application review",
+      "note": "Patched MA base 2.10.5: review radio/mix fixes against 2.10.9.",
+      "latest_upstream_release": {
+        "tag": "2.10.9",
+        "published": "2026-10-30T13:01:44Z",
+        "url": "https://github.com/music-assistant/server/releases/tag/2.10.9"
+      }
+    },
+    {
+      "name": "frigate-go2rtc-kiosk-proxy",
+      "image": "nginx:1.29-alpine",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "nginx@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de"
+      ],
+      "tags": [
+        "nginx:1.29-alpine"
+      ],
+      "version": null,
+      "source": null,
+      "host": "NAS",
+      "registry_ref": "nginx:1.29-alpine",
+      "remote_digest": "sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de",
+      "tag_check": "current tag unchanged"
+    },
+    {
+      "name": "frigate",
+      "image": "ghcr.io/blakeblackshear/frigate:0.17.2",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/blakeblackshear/frigate@sha256:d4351369984d4a9e2a49ac59736f6490856a7ea11f7790040746d21496967010"
+      ],
+      "tags": [
+        "ghcr.io/blakeblackshear/frigate:0.17.2"
+      ],
+      "version": null,
+      "source": null,
+      "host": "NAS",
+      "registry_ref": "ghcr.io/blakeblackshear/frigate:0.17.2",
+      "remote_digest": "sha256:d4351369984d4a9e2a49ac59736f6490856a7ea11f7790040746d21496967010",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v0.18.2",
+        "published": "2026-10-15T22:41:47Z",
+        "url": "https://github.com/blakeblackshear/frigate/releases/tag/v0.18.2"
+      }
+    },
+    {
+      "name": "e1001-artwork",
+      "image": "epaperartwork-e1001-artwork",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "epaperartwork-e1001-artwork@sha256:87a2a1e48f480f6f9cd4b5909556db0aed6afefcb838a33bbab2a56c887d6e17"
+      ],
+      "tags": [
+        "epaperartwork-e1001-artwork:latest"
+      ],
+      "version": null,
+      "source": null,
+      "host": "NAS",
+      "registry_ref": "epaperartwork-e1001-artwork",
+      "tag_check": "local build: manual base/application review",
+      "note": "Local application on python:3.13-slim-bookworm; base/dependency rebuild review required."
+    },
+    {
+      "name": "glances",
+      "image": "nicolargo/glances:4.5.4-full",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "nicolargo/glances@sha256:4b95c50820107884574059741a1a787bfae3b499e8b003be32abc9d756084c06"
+      ],
+      "tags": [
+        "nicolargo/glances:4.5.4-full"
+      ],
+      "version": "v4.5.4",
+      "source": "https://github.com/nicolargo/glances",
+      "host": "NAS",
+      "registry_ref": "nicolargo/glances:4.5.4-full",
+      "remote_digest": "sha256:4b95c50820107884574059741a1a787bfae3b499e8b003be32abc9d756084c06",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v4.5.8",
+        "published": "2026-10-11T19:18:48Z",
+        "url": "https://github.com/nicolargo/glances/releases/tag/v4.5.8"
+      }
+    },
+    {
+      "name": "frigate-nest-transcoder",
+      "image": "frigate-nest-transcoder:local",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "frigate-nest-transcoder@sha256:8912d5965edc683207e0dee19e0dadcc78e624ccbed1594138118c17ccaca349"
+      ],
+      "tags": [
+        "frigate-nest-transcoder:local"
+      ],
+      "version": null,
+      "source": null,
+      "host": "NAS",
+      "registry_ref": "frigate-nest-transcoder:local",
+      "tag_check": "local build: manual base/application review",
+      "note": "Local GStreamer image based on Frigate 0.17.2; update alongside tested camera stack."
+    },
+    {
+      "name": "frigate-nest-relay",
+      "image": "bluenviron/mediamtx:1.16.3",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "bluenviron/mediamtx@sha256:12ed3d5aabb589ce21895a11b58c6b58b988b6dc3c89283dc31d6689381f3272"
+      ],
+      "tags": [
+        "bluenviron/mediamtx:1.16.3"
+      ],
+      "version": null,
+      "source": null,
+      "host": "NAS",
+      "registry_ref": "bluenviron/mediamtx:1.16.3",
+      "remote_digest": "sha256:12ed3d5aabb589ce21895a11b58c6b58b988b6dc3c89283dc31d6689381f3272",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v1.21.3",
+        "published": "2026-10-25T11:06:09Z",
+        "url": "https://github.com/bluenviron/mediamtx/releases/tag/v1.21.3"
+      }
+    },
+    {
+      "name": "romm",
+      "image": "rommapp/romm:5.2.0",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "rommapp/romm@sha256:3512f2ca455782f90247271bed23116e6bc675bc74e379be2c41696e607ab11e"
+      ],
+      "tags": [
+        "rommapp/romm:5.2.0"
+      ],
+      "version": "",
+      "source": "https://github.com/rommapp/romm",
+      "host": "NAS",
+      "registry_ref": "rommapp/romm:5.2.0",
+      "remote_digest": "sha256:3512f2ca455782f90247271bed23116e6bc675bc74e379be2c41696e607ab11e",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "5.4.1",
+        "published": "2026-10-22T22:49:36Z",
+        "url": "https://github.com/rommapp/romm/releases/tag/5.4.1"
+      }
+    },
+    {
+      "name": "romm-db",
+      "image": "mariadb:11.4",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "mariadb@sha256:80494b9810694179889f7281ec44ca928241df577159c0356a1070e2e94616a1"
+      ],
+      "tags": [
+        "mariadb:11.4"
+      ],
+      "version": "11.4.13",
+      "source": "https://github.com/MariaDB/mariadb-docker",
+      "host": "NAS",
+      "registry_ref": "mariadb:11.4",
+      "remote_digest": "sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620",
+      "tag_check": "current tag changed",
+      "note": "11.4 tag digest changed; deployed app label is MariaDB 11.4.13 and latest numeric 11.4 branch tag is also 11.4.13. This may be a base-image rebuild rather than a DB version change."
+    },
+    {
+      "name": "scrypted",
+      "image": "ghcr.io/koush/scrypted",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "ghcr.io/koush/scrypted@sha256:294be875371dc4f2897174120ce707c43bde8d18e41545077c4c6c88911af990"
+      ],
+      "tags": [
+        "ghcr.io/koush/scrypted:latest"
+      ],
+      "version": "24.04",
+      "source": null,
+      "host": "NAS",
+      "registry_ref": "ghcr.io/koush/scrypted",
+      "remote_digest": "sha256:e78b4fcecdd6c61acaaf22b50ccef303c738da58cc0be57afdb116521df52296",
+      "tag_check": "current tag changed",
+      "latest_upstream_release": {
+        "tag": "v0.147.0",
+        "published": "2026-09-13T18:51:39Z",
+        "url": "https://github.com/koush/scrypted/releases/tag/v0.147.0"
+      }
+    },
+    {
+      "name": "sprintslide-frontend-1",
+      "image": "nginx:1.31.1-alpine",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "nginx@sha256:8b1e78743a03dbb2c95171cc58639fef29abc8816598e27fb910ed2e621e589a"
+      ],
+      "tags": [
+        "nginx:1.31.1-alpine"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "nginx:1.31.1-alpine",
+      "remote_digest": "sha256:8b1e78743a03dbb2c95171cc58639fef29abc8816598e27fb910ed2e621e589a",
+      "tag_check": "current tag unchanged",
+      "same_branch_candidate": "nginx:1.31.8-alpine (verify exact variant before deployment)"
+    },
+    {
+      "name": "sprintslide-api-1",
+      "image": "sprintslide-api",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "sprintslide-api@sha256:2296f28af7be5e27f26b01ae2ff73bdd7221df7eae47660320f9d211a63b1334"
+      ],
+      "tags": [
+        "sprintslide-api:latest"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "sprintslide-api",
+      "tag_check": "local build: manual base/application review",
+      "note": "Development build; ruby:3.3.10 base and application dependencies require project review."
+    },
+    {
+      "name": "sprintslide-sidekiq-1",
+      "image": "sprintslide-sidekiq",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "sprintslide-sidekiq@sha256:b411489a48a5e4f070d9fa9cc17ebe7f0fe787b74285fead42ea55f4c819c353"
+      ],
+      "tags": [
+        "sprintslide-sidekiq:latest"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "sprintslide-sidekiq",
+      "tag_check": "local build: manual base/application review",
+      "note": "Development build; shares Ruby application base/dependencies."
+    },
+    {
+      "name": "sprintslide-db-1",
+      "image": "postgres:16.2",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "postgres@sha256:4aea012537edfad80f98d870a36e6b90b4c09b27be7f4b4759d72db863baeebb"
+      ],
+      "tags": [
+        "postgres:16.2"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "postgres:16.2",
+      "remote_digest": "sha256:4aea012537edfad80f98d870a36e6b90b4c09b27be7f4b4759d72db863baeebb",
+      "tag_check": "current tag unchanged",
+      "same_major_candidate": "postgres:16.15"
+    },
+    {
+      "name": "sprintslide-cache-1",
+      "image": "redis:7.2-alpine",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "redis@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0"
+      ],
+      "tags": [
+        "redis:7.2-alpine"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "redis:7.2-alpine",
+      "remote_digest": "sha256:2c933526722b4126a61d5c170f766dc159adf97682f0b1cbbc27b1666ba96d84",
+      "tag_check": "current tag changed",
+      "same_branch_candidate": "redis:7.2.17-alpine (verify exact variant before deployment)"
+    },
+    {
+      "name": "sprintslide-slide_assets-1",
+      "image": "nginx:1.31.1-alpine",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "nginx@sha256:8b1e78743a03dbb2c95171cc58639fef29abc8816598e27fb910ed2e621e589a"
+      ],
+      "tags": [
+        "nginx:1.31.1-alpine"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "nginx:1.31.1-alpine",
+      "remote_digest": "sha256:8b1e78743a03dbb2c95171cc58639fef29abc8816598e27fb910ed2e621e589a",
+      "tag_check": "current tag unchanged",
+      "same_branch_candidate": "nginx:1.31.8-alpine (verify exact variant before deployment)"
+    },
+    {
+      "name": "sprintslide-adminer-1",
+      "image": "adminer:4.8.1",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "adminer@sha256:34d37131366c5aa84e1693dbed48593ed6f95fb450b576c1a7a59d3a9c9e8802"
+      ],
+      "tags": [
+        "adminer:4.8.1"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "adminer:4.8.1",
+      "remote_digest": "sha256:34d37131366c5aa84e1693dbed48593ed6f95fb450b576c1a7a59d3a9c9e8802",
+      "tag_check": "current tag unchanged",
+      "latest_major_candidate": "adminer:6.2.0; major upgrade review required"
+    },
+    {
+      "name": "sprintslide-tusd-1",
+      "image": "tusproject/tusd:v2.8.0",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "tusproject/tusd@sha256:060f117d224d057a5f25be79b4a4535168a0901515cc20cd02f62d0b8e623f5f"
+      ],
+      "tags": [
+        "tusproject/tusd:v2.8.0"
+      ],
+      "version": "v2.8.0",
+      "source": "https://github.com/tus/tusd",
+      "host": "Desktop",
+      "registry_ref": "tusproject/tusd:v2.8.0",
+      "remote_digest": "sha256:060f117d224d057a5f25be79b4a4535168a0901515cc20cd02f62d0b8e623f5f",
+      "tag_check": "current tag unchanged",
+      "latest_upstream_release": {
+        "tag": "v2.10.1",
+        "published": "2026-09-16T17:42:31Z",
+        "url": "https://github.com/tus/tusd/releases/tag/v2.10.1"
+      }
+    },
+    {
+      "name": "sprintslide-web-1",
+      "image": "sprintslide-web",
+      "status": "running",
+      "health": null,
+      "digests": [
+        "sprintslide-web@sha256:dbab972d087be0014f4eae3daf14093a9ef0e31f0f46d66e2b97a1d1aa45f027"
+      ],
+      "tags": [
+        "sprintslide-web:latest"
+      ],
+      "version": null,
+      "source": null,
+      "host": "Desktop",
+      "registry_ref": "sprintslide-web",
+      "tag_check": "local build: manual base/application review",
+      "note": "Development build; node:24-alpine base and application dependencies require project review."
+    },
+    {
+      "name": "sprintslide-mailpit-1",
+      "image": "axllent/mailpit:v1.30.0",
+      "status": "running",
+      "health": "healthy",
+      "digests": [
+        "axllent/mailpit@sha256:0059ef81e492a7192af3816281eed6859eb078bd7bdc58b76757c13e10e53a7d"
+      ],
+      "tags": [
+        "axllent/mailpit:v1.30.0"
+      ],
+      "version": null,
+      "source": "https://github.com/axllent/mailpit",
+      "host": "Desktop",
+      "registry_ref": "axllent/mailpit:v1.30.0",
+      "tag_check": "current tag unchanged (registry retry successful)",
+      "latest_upstream_release": {
+        "tag": "v1.33.0",
+        "published": "2026-10-31T02:15:12Z",
+        "url": "https://github.com/axllent/mailpit/releases/tag/v1.33.0"
+      }
+    }
+  ],
+  "official_releases": [
+    {
+      "repo": "home-assistant/core",
+      "tag": "2026.10.4",
+      "published": "2026-10-24T20:03:14Z",
+      "url": "https://github.com/home-assistant/core/releases/tag/2026.10.4"
+    },
+    {
+      "repo": "open-webui/open-webui",
+      "tag": "v0.12.5",
+      "published": "2026-10-29T09:08:03Z",
+      "url": "https://github.com/open-webui/open-webui/releases/tag/v0.12.5"
+    },
+    {
+      "repo": "binwiederhier/ntfy",
+      "tag": "v2.36.0",
+      "published": "2026-10-31T18:15:45Z",
+      "url": "https://github.com/binwiederhier/ntfy/releases/tag/v2.36.0"
+    },
+    {
+      "repo": "eclipse-mosquitto/mosquitto",
+      "error": "HTTPError"
+    },
+    {
+      "repo": "gethomepage/homepage",
+      "tag": "v2.7.0",
+      "published": "2026-10-23T15:10:35Z",
+      "url": "https://github.com/gethomepage/homepage/releases/tag/v2.7.0"
+    },
+    {
+      "repo": "nicolargo/glances",
+      "tag": "v4.5.8",
+      "published": "2026-10-11T19:18:48Z",
+      "url": "https://github.com/nicolargo/glances/releases/tag/v4.5.8"
+    },
+    {
+      "repo": "Tecnativa/docker-socket-proxy",
+      "tag": "v0.5.0",
+      "published": "2026-07-27T09:28:10Z",
+      "url": "https://github.com/Tecnativa/docker-socket-proxy/releases/tag/v0.5.0"
+    },
+    {
+      "repo": "NginxProxyManager/nginx-proxy-manager",
+      "tag": "v2.16.0",
+      "published": "2026-09-24T09:59:08Z",
+      "url": "https://github.com/NginxProxyManager/nginx-proxy-manager/releases/tag/v2.16.0"
+    },
+    {
+      "repo": "moghtech/komodo",
+      "tag": "v2.3.4",
+      "published": "2026-10-22T23:06:48Z",
+      "url": "https://github.com/moghtech/komodo/releases/tag/v2.3.4"
+    },
+    {
+      "repo": "louislam/uptime-kuma",
+      "tag": "2.5.9",
+      "published": "2026-10-31T16:03:58Z",
+      "url": "https://github.com/louislam/uptime-kuma/releases/tag/2.5.9"
+    },
+    {
+      "repo": "mbentley/docker-omada-controller",
+      "tag": "v6.3.0.111",
+      "published": "2026-10-16T21:45:15Z",
+      "url": "https://github.com/mbentley/docker-omada-controller/releases/tag/v6.3.0.111"
+    },
+    {
+      "repo": "AdguardTeam/AdGuardHome",
+      "tag": "v0.107.79",
+      "published": "2026-08-18T15:45:27Z",
+      "url": "https://github.com/AdguardTeam/AdGuardHome/releases/tag/v0.107.79"
+    },
+    {
+      "repo": "music-assistant/server",
+      "tag": "2.10.9",
+      "published": "2026-10-30T13:01:44Z",
+      "url": "https://github.com/music-assistant/server/releases/tag/2.10.9"
+    },
+    {
+      "repo": "blakeblackshear/frigate",
+      "tag": "v0.18.2",
+      "published": "2026-10-15T22:41:47Z",
+      "url": "https://github.com/blakeblackshear/frigate/releases/tag/v0.18.2"
+    },
+    {
+      "repo": "bluenviron/mediamtx",
+      "tag": "v1.21.3",
+      "published": "2026-10-25T11:06:09Z",
+      "url": "https://github.com/bluenviron/mediamtx/releases/tag/v1.21.3"
+    },
+    {
+      "repo": "rommapp/romm",
+      "tag": "5.4.1",
+      "published": "2026-10-22T22:49:36Z",
+      "url": "https://github.com/rommapp/romm/releases/tag/5.4.1"
+    },
+    {
+      "repo": "koush/scrypted",
+      "tag": "v0.147.0",
+      "published": "2026-09-13T18:51:39Z",
+      "url": "https://github.com/koush/scrypted/releases/tag/v0.147.0"
+    },
+    {
+      "repo": "rhasspy/wyoming-piper",
+      "tag": "v2.5.2",
+      "published": "2026-09-11T20:07:34Z",
+      "url": "https://github.com/OHF-Voice/wyoming-piper/releases/tag/v2.5.2"
+    },
+    {
+      "repo": "rhasspy/wyoming-speech-to-phrase",
+      "error": "HTTPError"
+    },
+    {
+      "repo": "tus/tusd",
+      "tag": "v2.10.1",
+      "published": "2026-09-16T17:42:31Z",
+      "url": "https://github.com/tus/tusd/releases/tag/v2.10.1"
+    },
+    {
+      "repo": "axllent/mailpit",
+      "tag": "v1.33.0",
+      "published": "2026-10-31T02:15:12Z",
+      "url": "https://github.com/axllent/mailpit/releases/tag/v1.33.0"
+    }
+  ],
+  "library_tags": [
+    {
+      "repository": "library/postgres",
+      "prefix": "16.",
+      "latest_matching_numeric_tag": "16.15"
+    },
+    {
+      "repository": "library/redis",
+      "prefix": "7.2.",
+      "latest_matching_numeric_tag": "7.2.17"
+    },
+    {
+      "repository": "library/nginx",
+      "prefix": "1.31.",
+      "latest_matching_numeric_tag": "1.31.8"
+    },
+    {
+      "repository": "library/mariadb",
+      "prefix": "11.4.",
+      "latest_matching_numeric_tag": "11.4.13"
+    },
+    {
+      "repository": "library/adminer",
+      "prefix": "",
+      "latest_matching_numeric_tag": "6.2.0"
+    },
+    {
+      "repository": "library/eclipse-mosquitto",
+      "prefix": "2.",
+      "latest_matching_numeric_tag": "2.0.22"
+    }
+  ]
+}

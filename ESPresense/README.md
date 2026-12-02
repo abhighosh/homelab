@@ -13,7 +13,7 @@ receiver calibration still pending:
 | --- | --- | --- | --- | ---: |
 | `ground_hallway` | M5 ATOM Lite | `192.168.0.14` | Allowed room and reference node | `0 dB` |
 | `snug` | M5 ATOM Lite | `192.168.0.16` | Forbidden room | `-2 dB` |
-| `kitchen` | M5 ATOM Lite | `192.168.0.21` | Allowed room | `0 dB` (validation deferred) |
+| `kitchen` | M5 ATOM Lite | `192.168.0.11` | Allowed room | `0 dB` (validation deferred) |
 | `first_floor_hallway` | ELEGOO generic ESP32 | `192.168.0.8` | Allowed room | `0 dB` (validation deferred) |
 | `master_bedroom` | ELEGOO generic ESP32 | `192.168.0.9` | Forbidden room | `0 dB` (validation deferred) |
 | `second_floor_hallway` | M5 ATOM Lite | `192.168.0.17` | Allowed room | `0 dB` (validation deferred) |
@@ -72,6 +72,15 @@ docker compose up -d
 Never commit the generated password files or expose port 1883 publicly.
 
 ## Firmware and node provisioning
+
+Kitchen was verified on v5.0.0 (`esp32`) on 29 November 2026. Its LED
+configuration is explicitly GRB, GPIO 27, count 1, Status control, maximum
+brightness 40. It had reverted to the generic PWM/GPIO 2 default after the
+upgrade; correcting only `leds` restored the appropriate hardware mapping.
+The previous LED settings are saved privately on Home Assistant under
+`/config/espresense-maintenance/kitchen-led-before-v5-fix.json`.
+The older provisioning information below is retained for the original v4 setup;
+do not assume that it describes every node's currently installed firmware.
 
 The M5 ATOM Lite nodes run the `m5atom` firmware flavour. The two generic
 ELEGOO boards use the standard `esp32` flavour and identify as

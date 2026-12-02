@@ -1,0 +1,4 @@
+# Keep layout edits in echo-dashboard.yaml and its includes. This strategy only
+# substitutes the music helpers for the native Show that opened the dashboard.
+strategy:
+  type: custom:echo-owner

@@ -1,0 +1,58 @@
+# The helpers restore locally; never put real Wi-Fi credentials in this file.
+homeassistant:
+  allowlist_external_dirs:
+    - /config/guest-wifi
+
+input_text:
+  guest_wifi_ssid:
+    name: Guest Wi-Fi network name
+    icon: mdi:wifi
+    max: 32
+  guest_wifi_password:
+    name: Guest Wi-Fi password
+    icon: mdi:lock-outline
+    mode: password
+    max: 63
+
+input_boolean:
+  guest_wifi_qr_ready:
+    name: Guest Wi-Fi QR ready
+    initial: false
+
+recorder:
+  exclude:
+    entities:
+      - input_text.guest_wifi_ssid
+      - input_text.guest_wifi_password
+
+shell_command:
+  guest_wifi_generate_qr: python /config/packages/guest_wifi_qr.py
+
+automation:
+  - id: guest_wifi_refresh_qr
+    alias: Guest Wi-Fi · Update QR
+    mode: restart
+    # State triggers contain the password; do not retain automation traces.
+    trace:
+      stored_traces: 0
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id:
+          - input_text.guest_wifi_ssid
+          - input_text.guest_wifi_password
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.guest_wifi_qr_ready
+      - delay: '00:00:02'
+      - action: shell_command.guest_wifi_generate_qr
+        response_variable: qr_result
+      - condition: template
+        value_template: >-
+          {{ qr_result.returncode == 0 and
+             (qr_result.stdout | from_json({'ready': false})).ready }}
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.guest_wifi_qr_ready

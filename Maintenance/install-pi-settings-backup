@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Installs reviewed code only; does not run a backup or stop services.
+set -euo pipefail
+if [[ ${EUID} -ne 0 ]]; then
+  echo 'Please run this installer with sudo.' >&2
+  exit 1
+fi
+readonly SOURCE=/home/abhi/Docker/Maintenance
+readonly ARCHIVE=/var/lib/pi-settings-backup/pre-ssd-staging-20261108
+exec 9>/run/lock/pi-settings-backup.lock
+flock -n 9 || { echo 'A backup or recovery is running; wait before installing.' >&2; exit 1; }
+case "$(systemctl show pi-settings-backup.service --property=ActiveState --value)" in
+  active|activating|deactivating)
+    echo 'A backup service job is running; wait before installing.' >&2; exit 1 ;;
+esac
+install -d -m 0700 "${ARCHIVE}"
+if [[ ! -e "${ARCHIVE}/pi-settings-backup" ]]; then
+  cp -p /usr/local/sbin/pi-settings-backup "${ARCHIVE}/pi-settings-backup"
+fi
+python3 -c 'import pathlib,sys; compile(pathlib.Path(sys.argv[1]).read_text(), sys.argv[1], "exec")' \
+  "${SOURCE}/pi-settings-backup.py"
+install -m 0755 "${SOURCE}/pi-settings-backup.py" /usr/local/sbin/pi-settings-backup
+install -m 0644 "${SOURCE}/pi-settings-backup-plan.json" /etc/pi-settings-backup-plan.json
+install -d -m 0755 /etc/systemd/system/pi-settings-backup.service.d
+install -m 0644 "${SOURCE}/pi-settings-backup-recovery.conf" \
+  /etc/systemd/system/pi-settings-backup.service.d/recovery.conf
+systemctl daemon-reload
+flock -u 9
+# Delete only validated, date-named INCOMPLETE snapshots on the expected SD
+# filesystem. All completed backups are preserved by this initial cleanup.
+/usr/local/sbin/pi-settings-backup --cleanup-only
+systemctl reset-failed pi-settings-backup.service
+echo 'Installed SSD-staging backup. Services have not been stopped; completed backups preserved.'

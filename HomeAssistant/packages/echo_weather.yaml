@@ -1,0 +1,47 @@
+command_line:
+  - sensor:
+      name: Echo hourly forecast
+      unique_id: echo_hourly_forecast
+      command: python /config/packages/echo_weather.py
+      scan_interval: 1800
+      command_timeout: 20
+      value_template: "{{ value_json.status }}"
+      json_attributes:
+        - fetched_at
+        - forecast
+        - daily_forecast
+        - temperature
+        - humidity
+        - condition
+        - wind_speed
+        - high
+        - low
+        - sunrise
+        - sunset
+
+template:
+  - weather:
+      - name: Echo Launton forecast
+        unique_id: echo_launton_forecast
+        availability: "{{ states('sensor.echo_hourly_forecast') in ['ok', 'cached'] }}"
+        condition: "{{ state_attr('sensor.echo_hourly_forecast', 'condition') }}"
+        temperature: "{{ state_attr('sensor.echo_hourly_forecast', 'temperature') }}"
+        temperature_unit: °C
+        humidity: "{{ state_attr('sensor.echo_hourly_forecast', 'humidity') }}"
+        wind_speed: "{{ state_attr('sensor.echo_hourly_forecast', 'wind_speed') }}"
+        wind_speed_unit: km/h
+        precipitation_unit: mm
+        attribution: Open-Meteo forecast for Launton
+        forecast_hourly: >-
+          {% set ns = namespace(rows=[]) %}
+          {% for row in state_attr('sensor.echo_hourly_forecast', 'forecast') or [] %}
+            {% set ns.rows = ns.rows + [dict(row.items() | rejectattr('0', 'eq', 'is_day'))] %}
+          {% endfor %}
+          {{ ns.rows }}
+        forecast_daily: "{{ state_attr('sensor.echo_hourly_forecast', 'daily_forecast') or [] }}"
+
+recorder:
+  exclude:
+    entities:
+      - sensor.echo_hourly_forecast
+      - weather.echo_launton_forecast

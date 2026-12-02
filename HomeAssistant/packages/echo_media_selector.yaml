@@ -1,3 +1,20 @@
+# MA supplies bare icon names (sonos, apple-tv, speaker) that HA cannot render.
+# Override only presentation; routing and playback are unchanged.
+homeassistant:
+  customize:
+    media_player.kitchen:
+      icon: mdi:speaker
+    media_player.snug:
+      icon: mdi:speaker
+    media_player.echo_show_1:
+      icon: mdi:speaker
+    media_player.echo_show_2:
+      icon: mdi:speaker
+    media_player.echo_show_1_guest_player:
+      icon: mdi:speaker
+    media_player.echo_show_2_guest_player:
+      icon: mdi:speaker
+
 input_select:
   echo_media_player:
     name: Media player
@@ -5,6 +22,179 @@ input_select:
     options:
       - Kitchen
       - Snug
+      - Master Bedroom - Echo Show
+      - Study - Echo Show
+      - Kitchen - Echo Show
+      - Ground Floor Hall - Echo Show
+      - Guest Double Bedroom - Echo Show
+      - Second Floor Green Bedroom - Echo Show
+      - Kitchen - Echo Show 8
       - Spotify
     initial: Kitchen
 
+# Legacy mix entity/script IDs remain stable for existing dashboards. They now
+# expose native Autoplay, not replacement-mix playback. Shuffle is independent.
+template:
+  - binary_sensor:
+      - name: Echo autoplay available
+        unique_id: echo_mix_available
+        icon: mdi:radio
+        availability: "{{ is_state('sensor.echo_recent_music', 'ok') }}"
+        state: >-
+          {% set player = {'Kitchen': 'media_player.kitchen', 'Snug': 'media_player.snug',
+            'Master Bedroom - Echo Show': 'media_player.echo_show_1',
+            'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7'}.get(states('input_select.echo_media_player'), '') %}
+          {% set queues = state_attr('sensor.echo_recent_music', 'queues') or {} %}
+          {% set queue = queues.get(state_attr(player, 'active_queue'), {}) %}
+          {{ player != '' and queue.get('mix_seed', '') != ''
+             and not queue.get('is_dynamic', false)
+             and queue.get('autoplay_enabled') is boolean }}
+      - name: Echo autoplay active
+        unique_id: echo_endless_mix_active
+        icon: mdi:radio
+        availability: "{{ is_state('sensor.echo_recent_music', 'ok') }}"
+        state: >-
+          {% set player = {'Kitchen': 'media_player.kitchen', 'Snug': 'media_player.snug',
+            'Master Bedroom - Echo Show': 'media_player.echo_show_1',
+            'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7'}.get(states('input_select.echo_media_player'), '') %}
+          {% set queues = state_attr('sensor.echo_recent_music', 'queues') or {} %}
+          {{ queues.get(state_attr(player, 'active_queue'), {}).get('autoplay_enabled') == true }}
+      - name: Echo music busy
+        unique_id: echo_music_busy
+        state: >-
+          {{ is_state('script.echo_play_recent_music', 'on') or
+             is_state('script.echo_start_queue_mix', 'on') or
+             is_state('script.echo_set_shuffle', 'on') }}
+  - sensor:
+      - name: Echo shuffle mode
+        unique_id: echo_shuffle_mode
+        state: >-
+          {% set player = {'Kitchen': 'media_player.kitchen',
+            'Snug': 'media_player.snug', 'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+            'Spotify': 'media_player.spotify_agonline'}.get(states('input_select.echo_media_player'), '') %}
+          {% set queues = state_attr('sensor.echo_recent_music', 'queues') or {} %}
+          {% set queue = queues.get(state_attr(player, 'active_queue'), {}) %}
+          {{ 'Mix — shuffle locked' if queue.get('is_dynamic', false) else 'Shuffle available' }}
+        attributes:
+          explanation: >-
+            Endless mixes manage their own track order and keep shuffle on.
+            Use the Play button to start the selected item normally, then shuffle can be changed.
+  - switch:
+      - name: Echo media shuffle
+        unique_id: echo_media_shuffle
+        icon: >-
+          {% set player = {'Kitchen': 'media_player.kitchen',
+            'Snug': 'media_player.snug', 'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+            'Spotify': 'media_player.spotify_agonline'}.get(states('input_select.echo_media_player'), '') %}
+          {% if is_state('sensor.echo_shuffle_mode', 'Mix — shuffle locked') %}
+            mdi:shuffle-variant
+          {% elif state_attr(player, 'shuffle') | bool(false) %}
+            mdi:shuffle
+          {% else %}
+            mdi:shuffle-disabled
+          {% endif %}
+        availability: >-
+          {% set player = {'Kitchen': 'media_player.kitchen',
+            'Snug': 'media_player.snug', 'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+            'Spotify': 'media_player.spotify_agonline'}.get(states('input_select.echo_media_player'), '') %}
+          {{ has_value(player) and state_attr(player, 'shuffle') is not none
+             and not is_state('sensor.echo_shuffle_mode', 'Mix — shuffle locked') }}
+        state: >-
+          {% set player = {'Kitchen': 'media_player.kitchen',
+            'Snug': 'media_player.snug', 'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+            'Spotify': 'media_player.spotify_agonline'}.get(states('input_select.echo_media_player'), '') %}
+          {{ state_attr(player, 'shuffle') | bool(false) }}
+        turn_on:
+          - action: script.turn_on
+            target:
+              entity_id: script.echo_set_shuffle
+            data:
+              variables:
+                enabled: true
+                player: >-
+                  {{ {'Kitchen': 'media_player.kitchen', 'Snug': 'media_player.snug',
+                    'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+                    'Spotify': 'media_player.spotify_agonline'}[states('input_select.echo_media_player')] }}
+        turn_off:
+          - action: script.turn_on
+            target:
+              entity_id: script.echo_set_shuffle
+            data:
+              variables:
+                enabled: false
+                player: >-
+                  {{ {'Kitchen': 'media_player.kitchen', 'Snug': 'media_player.snug',
+                    'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+                    'Spotify': 'media_player.spotify_agonline'}[states('input_select.echo_media_player')] }}
+
+script:
+  echo_start_queue_mix:
+    alias: Echo · Toggle autoplay for current queue
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - variables:
+          selected_speaker: "{{ states('input_select.echo_media_player') }}"
+      - condition: template
+        value_template: "{{ not is_state('script.echo_play_recent_music', 'on') and not is_state('script.echo_set_shuffle', 'on') }}"
+      - action: input_text.set_value
+        target: {entity_id: input_text.echo_music_phase}
+        data: {value: 'Updating autoplay…'}
+      - action: script.echo_jukebox
+        data:
+          payload:
+            action: autoplay
+            scope: owner
+            selection: "{{ selected_speaker }}"
+        response_variable: result
+      - action: input_text.set_value
+        target: {entity_id: input_text.echo_music_phase}
+        data:
+          value: "{{ result.message if result.ok | default(false) else result.error | default('Could not update autoplay') }}"
+      - action: homeassistant.update_entity
+        target: {entity_id: sensor.echo_recent_music}
+  echo_set_shuffle:
+    alias: Echo · Set shuffle with feedback
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - condition: state
+        entity_id: script.echo_play_recent_music
+        state: 'off'
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.echo_music_phase
+        data:
+          value: "{{ 'Enabling shuffle…' if enabled else 'Disabling shuffle…' }}"
+      # Refresh before sending: a mix may have started since the history poll.
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.echo_recent_music
+      - if:
+          - condition: template
+            value_template: >-
+              {% set queues = state_attr('sensor.echo_recent_music', 'queues') or {} %}
+              {{ queues.get(state_attr(player, 'active_queue'), {}).get('is_dynamic', false) }}
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.echo_music_phase
+            data:
+              value: Mix — shuffle locked
+          - stop: Endless mixes manage shuffle automatically
+      - action: media_player.shuffle_set
+        continue_on_error: true
+        target:
+          entity_id: "{{ player }}"
+        data:
+          shuffle: "{{ enabled }}"
+      - wait_template: "{{ state_attr(player, 'shuffle') == enabled }}"
+        timeout: '00:00:10'
+        continue_on_timeout: true
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.echo_music_phase
+        data:
+          value: >-
+            {{ ('Shuffle on' if enabled else 'Shuffle off') if wait.completed
+               else 'Shuffle not confirmed — try again' }}

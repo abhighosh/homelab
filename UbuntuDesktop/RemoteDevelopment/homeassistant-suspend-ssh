@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+# This is the forced command for Home Assistant's dedicated SSH key.  The key
+# cannot open a shell, forward ports, or execute arbitrary commands.
+case "${SSH_ORIGINAL_COMMAND:-}" in
+    probe)
+        exit 0
+        ;;
+    suspend)
+        exec sudo -n /usr/local/sbin/homeassistant-suspend
+        ;;
+    *)
+        echo "Only probe and suspend are permitted." >&2
+        exit 64
+        ;;
+esac

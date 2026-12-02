@@ -1,0 +1,40 @@
+services:
+  periphery:
+    # Match the installed Core; review upgrades together, not independently.
+    image: ghcr.io/moghtech/komodo-periphery:2.3.4
+    container_name: komodo-periphery
+    init: true
+    restart: unless-stopped
+    environment:
+      TZ: Europe/London
+      PERIPHERY_CORE_ADDRESS: https://komodo.abhighosh.co.uk
+      PERIPHERY_CONNECT_AS: ubuntu-nas
+      PERIPHERY_CORE_PUBLIC_KEYS: file:/config/keys/core.pub
+      PERIPHERY_ROOT_DIRECTORY: /home/abhi/Docker
+      PERIPHERY_REPO_DIR: /home/abhi/Docker/.komodo/repos
+      PERIPHERY_STACK_DIR: /home/abhi/Docker/.komodo/stacks
+      PERIPHERY_BUILD_DIR: /home/abhi/Docker/.komodo/builds
+      PERIPHERY_DISABLE_TERMINALS: "true"
+      PERIPHERY_DISABLE_CONTAINER_TERMINALS: "true"
+      PERIPHERY_INCLUDE_DISK_MOUNTS: /home/abhi/Docker,/srv/frigate
+      PERIPHERY_PRETTY_STARTUP_CONFIG: "false"
+    volumes:
+      - ./keys:/config/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+      # No host /proc mount: container management does not require it, and a
+      # read-only host mount breaks AppArmor exec on this Ubuntu installation.
+      # Host paths must match inside/outside for Compose bind mounts.
+      - /home/abhi/Docker:/home/abhi/Docker
+      - /srv/frigate:/srv/frigate:ro
+    healthcheck:
+      test: [CMD, pidof, periphery]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    # Outbound authenticated WebSocket only: no management port is published.

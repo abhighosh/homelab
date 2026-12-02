@@ -1,0 +1,30 @@
+services:
+  zigbee2mqtt:
+    image: ghcr.io/koenkk/zigbee2mqtt:2.14.3
+    container_name: zigbee2mqtt
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      TZ: Europe/London
+    ports:
+      # Emergency local administration; normal access is HTTPS via NPM.
+      - "127.0.0.1:8082:8080"
+    networks:
+      - default
+      - proxy
+    volumes:
+      - ./data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true
+    name: proxy

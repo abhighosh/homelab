@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo responsive layout geometry test (not a live HA screenshot)</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#192338;color:#fff;font:15px sans-serif}
+  nav{height:56px;padding:18px 24px;background:#29203e}main{padding:16px;max-width:1516px;margin:auto}
+  .container{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:8px;grid-auto-rows:auto}
+  .card{grid-column:span var(--column-size);grid-row:span var(--row-size);height:calc(var(--row-size)*64px - 8px);min-width:0;min-height:0}
+  .card.hidden{display:none}.box{height:100%;border-radius:20px;padding:14px;background:#343448;overflow:hidden}
+  .top{height:100%;display:grid;grid-template-columns:3fr 3fr 4fr;gap:8px}
+  .clock{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;font-size:var(--echo-clock-date-size,14px)}.clock strong{font-size:var(--echo-clock-font-size,56px);line-height:1}
+  .art{background:linear-gradient(145deg,#1e5b78,#6b286d);display:flex;flex-direction:column;justify-content:end}
+  .queue p{border-bottom:1px solid #7775;padding:10px 0}.selectors p{padding:12px;border:1px solid #8888;border-radius:10px;margin:0 0 6px}
+  .status{display:flex;align-items:center}.controls{display:flex;align-items:center;justify-content:space-evenly}
+  pre{display:none}
+</style>
+<nav>Home　 Lighting　 Cameras　 Weather　 Climate　 Media</nav><main><div class="container"></div></main><pre id="result"></pre>
+<script type="module">
+  // Exercise the actual section CSS, without HA credentials, remote assets or playback.
+  const pane=new URLSearchParams(location.search).get('pane')||'media';
+  const style=document.createElement('style');
+  style.textContent=(await (await fetch('../dashboards/echo-tall-'+pane+'-style.yaml')).text())
+    .split('\n').slice(1).map(line=>line.startsWith('  ')?line.slice(2):line).join('\n');
+  document.head.append(style);
+  const root=document.querySelector('.container');
+  const compactStyles=new URLSearchParams(location.search).get('compact')==='1';
+  function add(columns,rows,content,classes=''){
+    const card=document.createElement('div');card.className='card '+classes;
+    if(compactStyles)card.setAttribute('style',`--column-size:${columns};--row-size:${rows};`);
+    else {card.style.setProperty('--column-size',columns);card.style.setProperty('--row-size',rows);}
+    card.innerHTML=content;root.append(card);return card;
+  }
+  if(pane==='media'){
+    add(12,4,'<div class="box art">Album artwork<br><h2>Now playing</h2>Previous　▶　Next</div>');
+    add(12,4,'<div class="box">Other speaker — must stay hidden</div>','hidden');
+    add(7,4,'<div class="box queue">Queue'+Array.from({length:12},(_,i)=>'<p>Queued item '+(i+1)+'</p>').join('')+'</div>');
+    add(5,3,'<div class="box selectors"><p>Speaker ▾</p><p>Recent music ▾</p></div>');
+    add(5,1,'<div class="box status">Playback ready</div>');
+    add(12,1,'<div class="box controls">Volume　−　━━━━━━━━　＋</div>');
+    add(12,1,'<div class="box controls">▶　■　⇄　⌕　☷</div>');
+  }else if(pane==='home'){
+    const topStyle=document.createElement('style');
+    topStyle.textContent=(await (await fetch('../dashboards/echo-home-top-grid-style.yaml')).text())
+      .split('\n').slice(1).map(line=>line.startsWith('  ')?line.slice(2):line).join('\n').replaceAll(':host','.top');
+    document.head.append(topStyle);
+    add(24,2,'<div class="top" id="root"><div class="box clock">Sat 28 Nov 2026<strong>18:30</strong></div><div class="box controls">Hourly forecast</div><div class="box art">Now playing　▶　Next</div><div class="box">Hall thermostat · 12 hours<br><h2>15.0 °C</h2><svg viewBox="0 0 300 50" width="100%"><path d="M0 40L25 39L50 30L75 35L100 28L125 18L150 22L175 17L200 20L225 14L250 20L275 15L300 15" fill="none" stroke="#ff9f09" stroke-width="2"/></svg></div></div>');
+    add(24,2,'<div class="box">Presence · Vacuum · Mower · Heating · Temperatures</div>');
+    add(24,1,'<div class="box controls">Room lights　All on　All off　━━━━━━━━</div>');
+  }else if(pane==='guest-home'){
+    add(8,1.85,'<div class="box clock">Date<strong>18:30</strong></div>');
+    add(16,1.85,'<div class="box">Hourly forecast</div>');
+    add(8,3.15,'<div class="box">Room lighting</div>');
+    add(11,3.15,'<div class="box art">Now playing</div>');
+    add(5,3.15,'<div class="box">Music library</div>');
+  }else if(pane==='camera'){
+    for(let i=0;i<6;i++)add(4,2,'<div class="box">Camera '+(i+1)+'</div>');
+    add(4,2,'<div class="box">All cameras</div>');
+    add(8,2,'<div class="box">Recent detections</div>');
+  }else if(pane==='weather'){
+    add(6,1.85,'<div class="box">Current conditions</div>');
+    add(18,1.85,'<div class="box">Seven-day forecast</div>');
+    add(24,3,'<div class="box">24-hour weather graph</div>');
+  }else if(pane==='climate'){
+    add(8,3,'<div class="box">Thermostat</div>');add(16,3,'<div class="box">Temperature graph</div>');
+    add(24,1,'<div class="box">Heating · Hot water · Weather</div>');
+    add(24,1,'<div class="box">Duration · Temperature · Boost controls</div>');
+  }
+  // A forced layout below is sufficient; rAF can be suppressed in headless tabs.
+  const cards=[...root.children].filter(e=>getComputedStyle(e).display!=='none');
+  const rects=cards.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};});
+  const overlaps=[];
+  rects.forEach((a,i)=>rects.slice(i+1).forEach((b,j)=>{
+    if(Math.min(a.right,b.right)-Math.max(a.x,b.x)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1)overlaps.push([i,i+j+1]);
+  }));
+  const topRects=[...document.querySelectorAll('#root > *')].filter(e=>getComputedStyle(e).display!=='none').map(e=>{
+    const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};
+  });
+  const clockFont=document.querySelector('.clock strong')?getComputedStyle(document.querySelector('.clock strong')).fontSize:null;
+  document.querySelector('#result').textContent=JSON.stringify({pane,compactStyles,topRects,clockFont,width:innerWidth,height:innerHeight,
+    tall:matchMedia('(min-width:850px) and (min-height:600px) and (max-aspect-ratio:19/10)').matches,
+    bottom:Math.max(...rects.map(r=>r.bottom)),overlaps,rects});
+  document.title='READY';
+</script>

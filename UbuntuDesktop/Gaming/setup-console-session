@@ -18,12 +18,13 @@ run_gsettings() {
 }
 
 # A dedicated autologin console account must not become trapped behind a
-# password prompt. GNOME's blank-only state also prevents XDG Portal capture,
-# so go directly from an available desktop to suspend after 15 idle minutes.
+# password prompt. Keep locking disabled, but retain a real idle threshold so
+# GNOME can trigger automatic suspend. Matching the idle and suspend delays
+# avoids a prolonged blank-only state that would disrupt XDG Portal capture.
 # Sunshine's per-stream hook holds a sleep inhibitor while a client is active.
 run_gsettings set org.gnome.desktop.screensaver lock-enabled false
 run_gsettings set org.gnome.desktop.lockdown disable-lock-screen true
-run_gsettings set org.gnome.desktop.session idle-delay 0
+run_gsettings set org.gnome.desktop.session idle-delay 900
 run_gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'suspend'
 run_gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout 900
 

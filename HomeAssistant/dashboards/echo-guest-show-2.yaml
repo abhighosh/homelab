@@ -1,0 +1,318 @@
+# Guest dashboard. Trusted-guest UI, not an HA authorization boundary.
+# Stable entity IDs are retained when the device's display name changes.
+title: Guest
+# Shared weather view: larger current-condition icon and tighter spacing.
+views:
+  - title: Home
+    path: home
+    icon: mdi:home
+    theme: echo_show_compact
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        card_mod:
+          style: !include echo-tall-guest-home-style.yaml
+        cards:
+          - type: picture-elements
+            image: /local/echo-guest-clock.svg?v=2
+            card_mod:
+              style: |
+                @media (min-width:850px) and (min-height:600px) and (max-aspect-ratio:19/10) {
+                  ha-card, #root {height:100%;min-height:0}
+                  hui-image {position:absolute;inset:0;width:100%;height:100%}
+                }
+            elements:
+              - type: state-label
+                entity: sensor.echo_clock_date
+                tap_action: {action: none}
+                hold_action: {action: none}
+                style:
+                  left: 50%
+                  top: 27%
+                  transform: translate(-50%, -50%)
+                  font-size: 14px
+                  white-space: nowrap
+              - type: state-label
+                entity: sensor.echo_clock_time
+                tap_action: {action: none}
+                hold_action: {action: none}
+                style:
+                  left: 50%
+                  top: 60%
+                  transform: translate(-50%, -50%)
+                  font-size: 56px
+                  font-weight: 600
+            grid_options: {columns: 8, rows: 1.85, min_rows: 1}
+          - type: weather-forecast
+            hold_action: {action: none}
+            double_tap_action: {action: none}
+            entity: weather.echo_launton_forecast
+            show_current: false
+            show_forecast: true
+            forecast_type: hourly
+            forecast_slots: 12
+            tap_action:
+              action: navigate
+              navigation_path: /echo-guest-show-2/weather
+            grid_options: {columns: 16, rows: 1.85, min_rows: 1}
+          - type: custom:echo-lighting-card
+            compact: true
+            guest: true
+            device: a285365cbbc8d390019db030189da049
+            navigation_path: /echo-guest-show-2/lighting
+            grid_options: {columns: 8, rows: 3.15}
+          - type: custom:echo-navigation-card
+            playback_feedback: true
+            grid_options: {columns: 11, rows: 3.15}
+            navigation_path: /echo-guest-show-2/music
+            card:
+              type: media-control
+              entity: media_player.echo_show_2_guest_player
+              name: This Echo
+          - type: custom:echo-jukebox-card
+            mode: library
+            scope: echo_show_2
+            grid_options: {columns: 5, rows: 3.15}
+  - !include echo-lighting-guest-2-view.yaml
+  - !include echo-weather-view.yaml
+  - title: Media
+    path: music
+    icon: mdi:music
+    theme: echo_show_compact
+    type: sections
+    max_columns: 2
+    dense_section_placement: true
+    sections:
+      - type: grid
+        column_span: 2
+        card_mod:
+          style: !include echo-tall-media-style.yaml
+        cards:
+          - type: media-control
+            entity: media_player.echo_show_2_guest_player
+            name: This Echo
+            grid_options: {columns: 12, rows: 4}
+          - type: custom:echo-jukebox-card
+            mode: queue
+            scope: echo_show_2
+            grid_options: {columns: 7, rows: 4}
+          - type: entities
+            show_header_toggle: false
+            state_color: true
+            entities:
+              - entity: select.echo_show_2_guest_recent
+                type: custom:echo-select-row
+                compact: true
+                name: Recent
+                icon: mdi:history
+              - entity: select.echo_show_2_guest_library
+                type: custom:echo-select-row
+                compact: true
+                name: Library
+                icon: mdi:music-box-multiple-outline
+            grid_options: {columns: 5, rows: 3}
+          - type: grid
+            columns: 1
+            square: false
+            grid_options: {columns: 5, rows: 1}
+            cards:
+              - type: tile
+                hold_action: {action: none}
+                double_tap_action: {action: none}
+                entity: sensor.echo_show_2_guest_music_progress
+                name: Playback
+                tap_action: {action: none}
+                icon_tap_action: {action: none}
+          - type: custom:mod-card
+            card_mod:
+              style: |
+                ha-card { height: 100%; overflow: hidden; }
+            card:
+              type: horizontal-stack
+              cards:
+                - type: tile
+                  hold_action: {action: none}
+                  double_tap_action: {action: none}
+                  entity: media_player.echo_show_2_guest_player
+                  name: Volume
+                  icon: mdi:volume-high
+                  hide_state: false
+                  state_content: volume_level
+                  tap_action: {action: none}
+                  icon_tap_action: {action: none}
+                  card_mod:
+                    style:
+                      .: |
+                        :host { flex: 0 0 140px !important; min-width: 0; }
+                        ha-card { background: transparent; border: 0; box-shadow: none; height: 56px; }
+                - type: button
+                  hold_action: {action: none}
+                  double_tap_action: {action: none}
+                  name: Volume down
+                  show_name: false
+                  icon: mdi:minus
+                  icon_height: 24px
+                  tap_action:
+                    action: perform-action
+                    perform_action: media_player.volume_down
+                    target:
+                      entity_id: media_player.echo_show_2_guest_player
+                  card_mod:
+                    style: |
+                      :host { flex: 0 0 44px !important; min-width: 0; }
+                      ha-card { background: rgba(127, 127, 127, 0.12); border: 1px solid var(--divider-color); box-shadow: none; height: 44px !important; min-height: 44px !important; max-height: 44px !important; width: 44px !important; margin: 6px 0; border-radius: 10px; }
+                      ha-state-icon { width: 24px !important; height: 24px !important; }
+                - type: tile
+                  hold_action: {action: none}
+                  double_tap_action: {action: none}
+                  entity: media_player.echo_show_2_guest_player
+                  name: Volume
+                  icon: mdi:volume-high
+                  hide_state: true
+                  tap_action: {action: none}
+                  icon_tap_action: {action: none}
+                  features_position: inline
+                  features:
+                    - type: media-player-volume-slider
+                      show_mute_button: false
+                  card_mod:
+                    style:
+                      ha-tile-container$: |
+                        .content { display: none !important; }
+                      .: |
+                        :host { flex: 1 1 0% !important; min-width: 0; }
+                        ha-card { background: transparent; border: 0; box-shadow: none; height: 56px; }
+                        hui-card-features { width: 100% !important; align-self: center; padding: 0 !important; }
+                - type: button
+                  hold_action: {action: none}
+                  double_tap_action: {action: none}
+                  name: Volume up
+                  show_name: false
+                  icon: mdi:plus
+                  icon_height: 24px
+                  tap_action:
+                    action: perform-action
+                    perform_action: media_player.volume_up
+                    target:
+                      entity_id: media_player.echo_show_2_guest_player
+                  card_mod:
+                    style: |
+                      :host { flex: 0 0 44px !important; min-width: 0; }
+                      ha-card { background: rgba(127, 127, 127, 0.12); border: 1px solid var(--divider-color); box-shadow: none; height: 44px !important; min-height: 44px !important; max-height: 44px !important; width: 44px !important; margin: 6px 0; border-radius: 10px; }
+                      ha-state-icon { width: 24px !important; height: 24px !important; }
+            grid_options: {columns: 12, rows: 1}
+          - type: grid
+            columns: 5
+            square: false
+            grid_options: {columns: 12, rows: 1}
+            cards:
+              - type: button
+                hold_action: {action: none}
+                double_tap_action: {action: none}
+                name: Play selection
+                icon: mdi:play
+                icon_height: 28px
+                color: green
+                show_name: false
+                tap_action:
+                  action: perform-action
+                  perform_action: script.echo_show_2_guest_play_selection
+              - type: button
+                hold_action: {action: none}
+                double_tap_action: {action: none}
+                name: Stop
+                icon: mdi:stop
+                show_name: false
+                icon_height: 28px
+                tap_action:
+                  action: perform-action
+                  perform_action: script.echo_show_2_guest_stop
+              - type: button
+                double_tap_action: {action: none}
+                entity: sensor.echo_show_2_guest_shuffle
+                name: Shuffle
+                show_name: false
+                show_state: false
+                icon_height: 28px
+                color: green
+                tap_action:
+                  action: perform-action
+                  perform_action: script.echo_show_2_guest_shuffle
+                hold_action: {action: none}
+              - type: button
+                hold_action: {action: none}
+                double_tap_action: {action: none}
+                name: Search music
+                icon: mdi:magnify
+                show_name: false
+                icon_height: 28px
+                tap_action:
+                  action: navigate
+                  navigation_path: /echo-guest-show-2/music-search
+              - type: button
+                hold_action: {action: none}
+                double_tap_action: {action: none}
+                name: Show queue
+                icon: mdi:playlist-music
+                show_name: false
+                icon_height: 28px
+                tap_action: {action: navigate, navigation_path: '/echo-guest-show-2/music-queue'}
+  - title: Search music
+    path: music-search
+    subview: true
+    back_path: /echo-guest-show-2/music
+    theme: echo_show_compact
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:echo-jukebox-card
+            mode: search
+            scope: echo_show_2
+            grid_options: {columns: 24, rows: 5}
+  - title: Queue
+    path: music-queue
+    subview: true
+    back_path: /echo-guest-show-2/music
+    theme: echo_show_compact
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:echo-jukebox-card
+            mode: queue
+            editable: true
+            scope: echo_show_2
+            grid_options: {columns: 24, rows: 5}
+  - title: Intercom
+    path: intercom
+    icon: mdi:phone-in-talk
+    theme: echo_show_compact
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: button
+            hold_action: {action: none}
+            double_tap_action: {action: none}
+            name: Open intercom
+            icon: mdi:phone-in-talk
+            icon_height: 40px
+            color: green
+            tap_action: {action: url, url_path: 'ks://intercom'}
+            grid_options: {columns: 8, rows: 2}
+          - type: markdown
+            content: >-
+              Choose a panel to call, or **Announce to all**.
+
+              Close the intercom to return here.
+            grid_options: {columns: 16, rows: 2}
+  - !include guest-wifi-view.yaml

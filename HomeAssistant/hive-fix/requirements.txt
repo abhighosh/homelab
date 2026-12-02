@@ -1,0 +1,1 @@
+pyhive-integration==1.0.10 --hash=sha256:81ad6de2fa8bb99582c042c19c4d70cc76a4f732deed559ca64129c4f026197b

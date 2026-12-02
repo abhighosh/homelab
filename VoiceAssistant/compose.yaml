@@ -1,0 +1,52 @@
+services:
+  piper:
+    image: rhasspy/wyoming-piper@sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a
+    container_name: voice-piper
+    restart: unless-stopped
+    command: [--voice, en_GB-alan-low]
+    ports:
+      - "127.0.0.1:10200:10200"
+    volumes:
+      - ./data/piper:/data
+    cpus: 1.0
+    mem_limit: 384m
+    pids_limit: 128
+    environment:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+
+  speech-to-phrase:
+    # Stable Kaldi implementation, compatible with the deployed HA version.
+    image: rhasspy/wyoming-speech-to-phrase@sha256:85580e14114b866f5ccd6ed856b0b97f634d8d0936ed7e31edc7822840327422
+    container_name: voice-speech-to-phrase
+    profiles: [recognition]
+    restart: unless-stopped
+    command:
+      - --hass-websocket-uri
+      - ws://host.docker.internal:8123/api/websocket
+      - --hass-token
+      - ${HA_VOICE_TOKEN:-not-configured}
+      - --retrain-on-start
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "127.0.0.1:10300:10300"
+    volumes:
+      - ./data/models:/models
+      - ./data/train:/train
+    cpus: 1.5
+    mem_limit: 1536m
+    pids_limit: 256
+    environment:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'

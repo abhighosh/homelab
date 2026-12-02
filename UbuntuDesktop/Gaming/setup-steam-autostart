@@ -14,4 +14,7 @@ install -d -m 700 -o gaming -g gaming /home/gaming/.config/autostart
 install -m 600 -o gaming -g gaming "$script_dir/steam.desktop" \
     /home/gaming/.config/autostart/steam.desktop
 
+# Menu launches and steam:// links must not bypass the controller-input wrapper.
+sudo -H -u gaming python3 "$script_dir/setup-steam-launchers.py"
+
 echo "Steam Big Picture will start automatically for the gaming account at its next login."

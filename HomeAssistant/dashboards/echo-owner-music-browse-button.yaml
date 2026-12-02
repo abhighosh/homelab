@@ -1,0 +1,13 @@
+# Native, device-local library; hold keeps the old HA search available.
+type: button
+name: Browse music
+icon: mdi:music-box-multiple-outline
+show_name: false
+show_state: false
+icon_height: 28px
+tap_action:
+  action: url
+  url_path: ks://music-library
+hold_action:
+  action: navigate
+  navigation_path: /echo-show/music-search

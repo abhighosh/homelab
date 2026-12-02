@@ -1,0 +1,40 @@
+# Native three-second alerts for registered owner-mode Shows.
+# Native duration dismisses each alert; no long-running review waiter.
+shell_command:
+  echo_camera_notify: >-
+    python /config/packages/echo_camera_notify.py {{ payload | to_json | base64_encode }}
+
+automation:
+  - id: echo_show_frigate_ntfy_camera_alert
+    alias: Echo Show · Frigate camera alert via Kiosk Satellite
+    description: >-
+      Native notifications for enrolled owner-mode Shows. Shared master,
+      per-camera and sound toggles remain authoritative. Guest and unknown
+      modes are blocked independently for each device.
+    triggers:
+      - trigger: mqtt
+        topic: frigate/reviews
+    variables:
+      camera: "{{ trigger.payload_json.after.camera | default('', true) }}"
+      review_id: "{{ trigger.payload_json.after.id | default('', true) }}"
+      objects: "{{ trigger.payload_json.after.data.objects | default([], true) }}"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.echo_camera_alerts_enabled
+        state: 'on'
+      - condition: template
+        value_template: >-
+          {{ camera in ['garage','living_room_side','kitchen','living_room_back','snug','nest']
+             and review_id | length > 0 and objects | count > 0
+             and is_state('input_boolean.echo_' ~ camera ~ '_notify', 'on') }}
+      - condition: template
+        value_template: >-
+          {{ trigger.payload_json.after.severity | default('') == 'alert' and
+             (trigger.payload_json.type | default('') == 'new' or
+              trigger.payload_json.before.severity | default('') != 'alert') }}
+    actions:
+      - action: shell_command.echo_camera_notify
+        data:
+          payload: "{{ {'camera':camera, 'objects':objects} }}"
+    mode: parallel
+    max: 10

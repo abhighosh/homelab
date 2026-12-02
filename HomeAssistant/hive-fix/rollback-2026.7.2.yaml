@@ -1,0 +1,5 @@
+# Use only with the matching pre-upgrade runtime backup.
+# docker compose -f compose.yaml -f hive-fix/rollback-2026.7.2.yaml up -d --no-build
+services:
+  homeassistant:
+    image: homeassistant-hive-fix:2026.7.2-pyhive1.0.10

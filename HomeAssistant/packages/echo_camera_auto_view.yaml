@@ -1,0 +1,58 @@
+# Independent of notification/sound settings. Native input_booleans default
+# off on first creation and restore the user's selection on subsequent boots.
+input_boolean:
+  echo_garage_auto_view: {name: 'Garage auto view', icon: mdi:cctv}
+  echo_living_room_side_auto_view: {name: 'Living-room side auto view', icon: mdi:cctv}
+  echo_kitchen_auto_view: {name: 'Kitchen auto view', icon: mdi:cctv}
+  echo_living_room_back_auto_view: {name: 'Living-room back auto view', icon: mdi:cctv}
+  echo_snug_auto_view: {name: 'Snug auto view', icon: mdi:cctv}
+  echo_nest_auto_view: {name: 'Outside auto view', icon: mdi:cctv}
+
+shell_command:
+  echo_camera_auto_view: >-
+    python /config/packages/echo_camera_auto_view.py --camera {{ camera }} --event {{ event }} --objects '{{ objects | default("") }}'
+  echo_camera_auto_view_recover: python /config/packages/echo_camera_auto_view.py --recover
+
+automation:
+  - id: echo_camera_person_auto_view
+    alias: Echo Shows · Show camera on person detection
+    mode: parallel
+    max: 6
+    max_exceeded: silent
+    triggers:
+      - trigger: mqtt
+        topic: frigate/reviews
+    variables:
+      camera: "{{ trigger.payload_json.after.camera | default('') }}"
+      event: "{{ trigger.payload_json.after.id | default('') }}"
+      objects: >-
+        {{ trigger.payload_json.after.data.detections | default([])
+           | select('match', '^[A-Za-z0-9_.-]+$') | join(',') }}
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.payload_json.type | default('') in ['new', 'update']
+             and camera in ['garage', 'living_room_side', 'kitchen', 'living_room_back', 'snug', 'nest']
+             and event is match('^[A-Za-z0-9_.-]+$')
+             and 'person' in (trigger.payload_json.after.data.objects | default([]))
+             and (trigger.payload_json.type == 'new'
+                  or 'person' not in (trigger.payload_json.before.data.objects | default([]))) }}
+    actions:
+      - action: shell_command.echo_camera_auto_view
+        data:
+          camera: '{{ camera }}'
+          event: '{{ event }}'
+          objects: '{{ objects }}'
+  # No device polling at rest: recovery reads private leases first and only
+  # contacts an Echo if a previous controller was interrupted while showing it.
+  - id: echo_camera_auto_view_recovery
+    alias: Echo Shows · Recover interrupted automatic camera view
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: '/1'
+    actions:
+      - action: shell_command.echo_camera_auto_view_recover

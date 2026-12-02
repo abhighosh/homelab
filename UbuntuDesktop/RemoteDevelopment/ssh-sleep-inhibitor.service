@@ -1,0 +1,20 @@
+[Unit]
+Description=Prevent suspend while an SSH connection is active
+After=systemd-logind.service ssh.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/ssh-sleep-inhibitor
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

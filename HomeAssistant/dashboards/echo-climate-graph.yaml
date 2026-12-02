@@ -1,0 +1,158 @@
+type: custom:apexcharts-card
+section_mode: true
+graph_span: 24h
+now:
+  show: false
+card_mod:
+  style: |
+    :host { min-width: 0; }
+    ha-card { width: 100%; min-width: 0; overflow: hidden; }
+    #graph { width: 100%; min-width: 0; }
+    .apexcharts-text-nodata {
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+yaxis:
+  - id: temperature
+    decimals: 0
+    align_to: 1
+    apex_config:
+      stepSize: 1
+      forceNiceScale: false
+  - id: hot_water
+    min: 0
+    max: 1
+    show: false
+apex_config:
+  noData:
+    align: center
+    verticalAlign: middle
+    offsetX: 0
+    offsetY: -16
+    style:
+      fontSize: 14px
+  chart:
+    width: 100%
+    animations:
+      enabled: false
+    events:
+      updated: |
+        EVAL:function(chart) {
+          chart.removeAnnotation('echo-climate-now');
+          chart.addXaxisAnnotation({
+            id: 'echo-climate-now',
+            x: Math.min(Date.now(), chart.w.globals.maxX),
+            borderColor: '#9e9e9e',
+            strokeDashArray: 3,
+            label: {
+              text: 'Now', orientation: 'horizontal',
+              position: 'top', textAnchor: 'end',
+              offsetX: -2, offsetY: -8,
+              borderColor: 'transparent',
+              style: {color: '#bdbdbd', background: 'transparent', fontSize: '11px'}
+            }
+          }, false);
+        }
+  legend:
+    show: true
+    position: bottom
+    horizontalAlign: center
+    fontSize: 12px
+    offsetY: 0
+  markers:
+    size: 0
+  xaxis:
+    tooltip:
+      enabled: false
+  tooltip:
+    shared: true
+    intersect: false
+    custom: |
+      EVAL:function({series, seriesIndex, dataPointIndex, w}) {
+        const time = w.globals.seriesX[seriesIndex]?.[dataPointIndex];
+        if (time === undefined) return '';
+        const names = ['Room', 'Target', 'Outside', 'Hot water on'];
+        const colours = ['#2196f3', '#4caf50', '#ff9800', '#f44336'];
+        const rows = names.map((name, index) => {
+          const times = w.globals.seriesX[index] || [];
+          const values = series[index] || [];
+          let point = -1;
+          for (let i = 0; i < times.length && times[i] <= time; i++) point = i;
+          let value = point < 0 ? null : values[point];
+          if ((index === 0 || index === 2) && value != null &&
+              point + 1 < times.length && values[point + 1] != null &&
+              times[point + 1] > times[point]) {
+            const fraction = (time - times[point]) / (times[point + 1] - times[point]);
+            value += (values[point + 1] - value) * fraction;
+          }
+          const label = value == null ? 'Unavailable' : index === 3
+            ? (value >= 0.5 ? 'On' : 'Off') : Number(value).toFixed(1) + ' °C';
+          return '<div style="display:flex;justify-content:space-between;gap:20px;margin-top:5px">' +
+            '<span><span style="color:' + colours[index] + '">●</span> ' + name +
+            '</span><strong>' + label + '</strong></div>';
+        });
+        return '<div style="padding:10px 12px;color:var(--primary-text-color);' +
+          'background:var(--ha-card-background,var(--card-background-color));font-size:12px">' +
+          '<strong>' + new Date(time).toLocaleString('en-GB', {
+            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+          }) + '</strong>' + rows.join('') + '</div>';
+      }
+  grid:
+    borderColor: "rgba(127, 127, 127, 0.52)"
+    strokeDashArray: 0
+    padding:
+      top: -8
+      right: 24
+      bottom: 2
+      left: 4
+    yaxis:
+      lines:
+        show: true
+series:
+  - entity: sensor.thermostat_2_current_temperature
+    name: Room
+    float_precision: 1
+    yaxis_id: temperature
+    type: line
+    color: "#2196f3"
+    stroke_width: 2
+    extend_to: now
+    show:
+      in_header: false
+      legend_value: false
+      extremas: true
+  - entity: sensor.thermostat_2_target_temperature
+    name: Target
+    yaxis_id: temperature
+    type: line
+    curve: stepline
+    color: "#4caf50"
+    stroke_width: 2
+    extend_to: now
+    show:
+      in_header: false
+      legend_value: false
+  - entity: weather.forecast_home
+    attribute: temperature
+    name: Outside
+    yaxis_id: temperature
+    type: line
+    color: "#ff9800"
+    stroke_width: 2
+    extend_to: now
+    show:
+      in_header: false
+      legend_value: false
+  - entity: binary_sensor.thermostat_2_hotwater_state
+    name: Hot water on
+    yaxis_id: hot_water
+    type: area
+    curve: stepline
+    color: "#f44336"
+    opacity: 0.14
+    stroke_width: 0
+    transform: "return x === 'on' ? 1 : 0;"
+    extend_to: now
+    show:
+      in_header: false
+      legend_value: false

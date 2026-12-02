@@ -1,0 +1,44 @@
+title: Guest panels
+path: guest-panels
+icon: mdi:account-lock
+cards:
+  - type: entities
+    title: Echo Show modes
+    show_header_toggle: false
+    entities:
+      - entity: select.master_bedroom_echo_mode
+        type: custom:echo-select-row
+        name: Master Bedroom - Echo Show
+        status_entity: input_text.echo_show_1_guest_status
+        busy_entity: script.echo_show_1_set_guest_mode
+      - entity: select.study_echo_mode
+        type: custom:echo-select-row
+        name: Study - Echo Show
+        status_entity: input_text.echo_show_2_guest_status
+        busy_entity: script.echo_show_2_set_guest_mode
+      - entity: select.kitchen_echo_mode
+        type: custom:echo-select-row
+        name: Kitchen - Echo Show
+        status_entity: input_text.echo_show_3_guest_status
+        busy_entity: script.echo_show_3_set_guest_mode
+      - entity: select.ground_floor_hall_echo_mode
+        type: custom:echo-select-row
+        name: Ground Floor Hall - Echo Show
+        status_entity: input_text.echo_show_4_guest_status
+        busy_entity: script.echo_show_4_set_guest_mode
+      - entity: select.guest_double_bedroom_echo_mode
+        type: custom:echo-select-row
+        name: Guest Double Bedroom - Echo Show
+        status_entity: input_text.echo_show_5_guest_status
+        busy_entity: script.echo_show_5_set_guest_mode
+      - entity: select.second_floor_green_bedroom_echo_mode
+        type: custom:echo-select-row
+        name: Second Floor Green Bedroom - Echo Show
+        status_entity: input_text.echo_show_6_guest_status
+        busy_entity: script.echo_show_6_set_guest_mode
+  - type: markdown
+    content: >-
+      Switching modes automatically stops music on that Echo. Guest music is
+      radio and local files only. Heating and hot water controls are not
+      available in guest mode.
+      Voice assistant and camera alerts are disabled in guest mode.

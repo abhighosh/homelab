@@ -1,4 +1,4 @@
-version: 0.17-0
+version: 0.18-0
 
 mqtt:
   enabled: true
@@ -41,13 +41,16 @@ model:
 
 go2rtc:
   # Kiosk Satellite consumes the low-bandwidth echo_* streams through the
-  # native go2rtc player. Expose only discovery and WebRTC signalling; do not
-  # expose the editor/config/debug API, which can disclose camera credentials.
+  # native go2rtc player. Allow discovery, WebRTC signalling, and the WebSocket
+  # endpoint needed by Frigate's browser player. Keep editor/config/debug APIs
+  # blocked; they can disclose camera credentials. The separate kiosk proxy
+  # remains restricted to discovery and WebRTC signalling only.
   api:
     listen: ":1984"
     allow_paths:
       - /api/streams
       - /api/webrtc
+      - /api/ws
   rtsp:
     username: "{FRIGATE_GO2RTC_USER}"
     password: "{FRIGATE_GO2RTC_PASSWORD}"
@@ -86,6 +89,16 @@ go2rtc:
     "echo_nest.mp4":
       - "rtsp://nest-relay:8554/nest"
 
+    # Automatic Echo camera popups are silent. These on-demand aliases reuse
+    # the existing restream and select video only: no new camera connection
+    # or transcoding, and manual views/recordings keep their audio.
+    echo_silent_garage: "rtsp://127.0.0.1:8554/echo_garage.mp4#media=video"
+    echo_silent_living_room_side: "rtsp://127.0.0.1:8554/echo_living_room_side.mp4#media=video"
+    echo_silent_kitchen: "rtsp://127.0.0.1:8554/echo_kitchen.mp4#media=video"
+    echo_silent_living_room_back: "rtsp://127.0.0.1:8554/echo_living_room_back.mp4#media=video"
+    echo_silent_snug: "rtsp://127.0.0.1:8554/echo_snug.mp4#media=video"
+    echo_silent_nest: "rtsp://127.0.0.1:8554/echo_nest.mp4#media=video"
+
 detect:
   enabled: true
   # Five frames per second is a useful detection cadence without processing
@@ -106,12 +119,17 @@ objects:
 
 record:
   enabled: true
-  sync_recordings: true
   continuous:
     days: 30
 
 snapshots:
-  enabled: false
+  enabled: true
+  height: 720
+  quality: 85
+  retain:
+    default: 0
+    objects:
+      person: 1
 
 birdseye:
   enabled: false
@@ -174,6 +192,10 @@ cameras:
         # This model aliases both the COCO car and truck classes to "car".
         - car
     ffmpeg:
+      output_args:
+        # The repair pipeline already supplies AAC: preserve it without a
+        # second audio encode. Tapo inputs keep their existing AAC conversion.
+        record: preset-record-generic-audio-copy
       inputs:
         # Read directly from the repaired relay so recording does not depend
         # on the go2rtc live-view consumer lifecycle.

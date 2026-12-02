@@ -24,8 +24,15 @@ pilot:
 
     kitchen:
       board: "M5 ATOM Lite"
-      firmware_flavour: "m5atom"
-      ip_address: "192.168.0.21"
+      firmware_version: "5.0.0"
+      firmware_flavour: "esp32"
+      ip_address: "192.168.0.11"
+      leds:
+        - type: "grb"
+          pin: 27
+          count: 1
+          control: "status"
+          max_brightness: 40
       role: "allowed"
       rx_adjustment_db: 0
       absorption: 2.7

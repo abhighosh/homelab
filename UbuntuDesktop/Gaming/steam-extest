@@ -1,3 +1,10 @@
 #!/bin/sh
-export LD_PRELOAD=/usr/local/lib/extest/libextest.so
+# Match the actual client, not the shell launcher. Retain the 32-bit library
+# for older Steam installations; recent clients use steamrt64.
+steam_root="${XDG_DATA_HOME:-$HOME/.local/share}/Steam"
+if [ -x "$steam_root/steamrt64/steam" ] && [ -r /usr/local/lib/extest/libextest64.so ]; then
+    export LD_PRELOAD=/usr/local/lib/extest/libextest64.so
+else
+    export LD_PRELOAD=/usr/local/lib/extest/libextest.so
+fi
 exec /usr/games/steam "$@"

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run this script with sudo." >&2
+    exit 1
+fi
+
+script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+install -m 0755 \
+    "$script_dir/ssh-sleep-inhibitor" \
+    /usr/local/sbin/ssh-sleep-inhibitor
+install -m 0644 \
+    "$script_dir/ssh-sleep-inhibitor.service" \
+    /etc/systemd/system/ssh-sleep-inhibitor.service
+install -m 0755 "$script_dir/idle-suspend-watchdog" /usr/local/sbin/idle-suspend-watchdog
+install -m 0644 "$script_dir/idle-suspend-watchdog.service" \
+    /etc/systemd/system/idle-suspend-watchdog.service
+
+systemctl daemon-reload
+systemctl enable --now ssh-sleep-inhibitor.service
+systemctl restart ssh-sleep-inhibitor.service
+systemctl enable --now idle-suspend-watchdog.service
+systemctl restart idle-suspend-watchdog.service
+
+echo "SSH sleep inhibitor and idle-suspend retry watchdog installed and active."

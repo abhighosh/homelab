@@ -1,0 +1,21 @@
+shell_command:
+  echo_jukebox: >-
+    python /config/packages/echo_jukebox.py {{ payload | to_json | base64_encode }}
+
+script:
+  echo_jukebox:
+    alias: Echo · Search and queue music
+    mode: parallel
+    max: 8
+    fields:
+      payload:
+        required: true
+    sequence:
+      - action: shell_command.echo_jukebox
+        data:
+          payload: '{{ payload }}'
+        response_variable: response
+      - variables:
+          result: "{{ response.stdout | from_json({'ok': false, 'error': 'No response from Music Assistant'}) }}"
+      - stop: Request completed
+        response_variable: result

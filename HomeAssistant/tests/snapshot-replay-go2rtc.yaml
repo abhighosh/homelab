@@ -1,0 +1,15 @@
+# Temporary isolated replay container only; never merge into Frigate config.
+api:
+  listen: '192.168.0.10:1986'
+  allow_paths: [/api/streams, /api/webrtc]
+rtsp:
+  listen: '127.0.0.1:18556'
+webrtc:
+  listen: ':8557'
+  candidates: ['192.168.0.10:8557']
+streams:
+  replay: >-
+    exec:/usr/lib/ffmpeg/7.0/bin/ffmpeg -hide_banner -loglevel error
+    -re -stream_loop -1 -i /replay/replay.mp4 -an -vf scale=640:-2
+    -r 10 -c:v libx264 -threads 1 -preset ultrafast -tune zerolatency
+    -g 10 -f rtsp -rtsp_transport tcp {output}

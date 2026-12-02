@@ -1,9 +1,9 @@
 services:
   nest-relay:
-    image: bluenviron/mediamtx:1.16.3
+    image: bluenviron/mediamtx:1.21.3
     container_name: frigate-nest-relay
     # Startup is owned by frigate-stack.service, which verifies the media mount.
-    restart: unless-stopped
+    restart: "no"
     command: ["/mediamtx.yml"]
     volumes:
       - ./nest-transcode/mediamtx.yml:/mediamtx.yml:ro
@@ -59,7 +59,7 @@ services:
       start_period: 30s
 
   go2rtc-kiosk-proxy:
-    image: nginx:1.29-alpine
+    image: nginx:1.29.8-alpine
     container_name: frigate-go2rtc-kiosk-proxy
     restart: "no"
     depends_on:
@@ -80,8 +80,8 @@ services:
       start_period: 5s
 
   frigate:
-    # Pin the current production version during migration. Upgrade separately.
-    image: ghcr.io/blakeblackshear/frigate:0.17.2
+    # Pin the reviewed maintenance release; upgrades are staged separately.
+    image: ghcr.io/blakeblackshear/frigate:0.18.2
     container_name: frigate
     restart: "no"
     stop_grace_period: 30s
@@ -91,10 +91,8 @@ services:
     # The NAS has one physical Intel GPU. Map only its render node.
     devices:
       - "/dev/dri/renderD128:/dev/dri/renderD128"
-    # Allows Frigate's intel_gpu_top integration to read iGPU utilization.
-    # This is substantially narrower than privileged mode.
-    cap_add:
-      - CAP_PERFMON
+    # Frigate 0.18 reads Intel telemetry from DRM counters (kernel >= 6.5),
+    # without CAP_PERFMON or privileged mode.
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ${FRIGATE_DATA_PATH:-/home/abhi/Docker/Frigate/data}:/config

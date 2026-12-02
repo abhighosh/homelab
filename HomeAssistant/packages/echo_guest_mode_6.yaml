@@ -1,0 +1,96 @@
+# Owner-operated policy. Guest dashboard does not expose these helpers.
+# Guest mode remains OFF until a verified native transition succeeds.
+homeassistant:
+  customize:
+    media_player.echo_show_6:
+      icon: mdi:speaker
+    media_player.echo_show_6_guest_player:
+      icon: mdi:speaker
+
+input_boolean:
+  echo_show_6_guest_mode:
+    name: Second Floor Green Bedroom Echo · Guest mode
+    icon: mdi:account-lock
+  echo_show_6_guest_heating:
+    name: Second Floor Green Bedroom Echo · Allow guest heating
+    icon: mdi:radiator
+  echo_show_6_guest_hot_water:
+    name: Second Floor Green Bedroom Echo · Allow guest hot water
+    icon: mdi:water-boiler
+
+input_text:
+  echo_show_6_guest_status:
+    name: Second Floor Green Bedroom Echo · Mode status
+    max: 100
+
+shell_command:
+  echo_guest_transition_6: >-
+    python3 /config/packages/echo_guest_controller.py echo_show_6 {{ mode }}
+
+template:
+  - select:
+      - name: Second Floor Green Bedroom Echo mode
+        unique_id: echo_show_6_mode
+        icon: >-
+          {% set status = states('input_text.echo_show_6_guest_status') %}
+          {% if is_state('script.echo_show_6_set_guest_mode', 'on') %}
+            mdi:loading
+          {% elif has_value('input_text.echo_show_6_guest_status') and status
+              and status not in ['Owner mode', 'Guest mode'] %}
+            mdi:alert-circle
+          {% else %}
+            {{ 'mdi:account-lock' if is_state('input_boolean.echo_show_6_guest_mode', 'on')
+               else 'mdi:account-check' }}
+          {% endif %}
+        state: >-
+          {{ 'Guest' if is_state('input_boolean.echo_show_6_guest_mode', 'on') else 'Owner' }}
+        options: "{{ ['Owner', 'Guest'] }}"
+        select_option:
+          - action: script.turn_on
+            target: {entity_id: script.echo_show_6_set_guest_mode}
+            data:
+              variables:
+                mode: "{{ option | lower }}"
+
+script:
+  echo_show_6_set_guest_mode:
+    alias: Second Floor Green Bedroom Echo · Set guest mode
+    mode: single
+    fields:
+      mode:
+        required: true
+        selector:
+          select:
+            options: [guest, owner]
+    sequence:
+      - condition: template
+        value_template: "{{ mode in ['guest', 'owner'] }}"
+      - action: shell_command.echo_guest_transition_6
+        data:
+          mode: "{{ mode }}"
+        response_variable: transition
+      - variables:
+          result: "{{ transition.stdout | from_json({'ok': false, 'error': 'No transition response'}) }}"
+      - if:
+          - condition: template
+            value_template: "{{ not result.get('ok', false) }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.echo_show_6_guest_status
+            data:
+              value: "{{ result.get('error', 'Guest mode switch failed')[:100] }}"
+          - action: persistent_notification.create
+            data:
+              title: Echo guest mode
+              message: "{{ result.get('error', 'Guest mode switch failed') }}"
+              notification_id: echo_show_6_guest_transition
+
+lovelace:
+  dashboards:
+    echo-guest-show-6:
+      mode: yaml
+      filename: dashboards/echo-guest-show-6.yaml
+      title: Guest · Second Floor Green Bedroom
+      icon: mdi:account-outline
+      show_in_sidebar: false

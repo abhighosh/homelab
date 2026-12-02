@@ -1,0 +1,9 @@
+{
+  "domain": "echo_home_travel",
+  "name": "Echo home travel service",
+  "version": "1.2.0",
+  "dependencies": ["waze_travel_time"],
+  "codeowners": [],
+  "documentation": "https://www.home-assistant.io/integrations/waze_travel_time/",
+  "iot_class": "cloud_polling"
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Recheck home roaming policy after boot, wake or reconnection
+
+[Timer]
+OnBootSec=20s
+OnUnitInactiveSec=30s
+AccuracySec=3s
+Unit=deck-wifi-roaming.service
+
+[Install]
+WantedBy=timers.target

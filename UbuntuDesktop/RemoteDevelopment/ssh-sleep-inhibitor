@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+
+inhibitor_pid=
+
+ssh_is_active() {
+    ss -Htn state established '( sport = :22 )' | grep -q .
+}
+
+inhibitor_is_active() {
+    [ -n "$inhibitor_pid" ] && kill -0 "$inhibitor_pid" 2>/dev/null
+}
+
+start_inhibitor() {
+    systemd-inhibit \
+        --what=sleep \
+        --mode=block \
+        --who='SSH remote development' \
+        --why='An SSH connection is active' \
+        sleep infinity &
+    inhibitor_pid=$!
+}
+
+stop_inhibitor() {
+    if inhibitor_is_active; then
+        kill "$inhibitor_pid"
+        wait "$inhibitor_pid" 2>/dev/null || true
+    fi
+    inhibitor_pid=
+}
+
+cleanup() {
+    stop_inhibitor
+}
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
+
+while :; do
+    if [ -n "$inhibitor_pid" ] && ! inhibitor_is_active; then
+        wait "$inhibitor_pid" 2>/dev/null || true
+        inhibitor_pid=
+    fi
+
+    if ssh_is_active; then
+        inhibitor_is_active || start_inhibitor
+    else
+        stop_inhibitor
+    fi
+
+    sleep 5
+done

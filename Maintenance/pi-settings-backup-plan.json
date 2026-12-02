@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "groups": [
+    {"name":"homeassistant","containers":["homeassistant"],"mounts":[["homeassistant","/config"]]},
+    {"name":"mqtt-zigbee","containers":["zigbee2mqtt","mosquitto"],"mounts":[["mosquitto","/mosquitto/data"],["zigbee2mqtt","/app/data"]]},
+    {"name":"proxy","containers":["nginxproxymanager-app-1"],"mounts":[["nginxproxymanager-app-1","/data"],["nginxproxymanager-app-1","/etc/letsencrypt"]]},
+    {"name":"komodo","containers":["komodo-periphery-1","komodo-core-1","komodo-mongo-1"],"mounts":[["komodo-core-1","/backups"],["komodo-core-1","/config/keys"],["komodo-mongo-1","/data/configdb"],["komodo-mongo-1","/data/db"]]},
+    {"name":"omada","containers":["omada-controller"],"mounts":[["omada-controller","/opt/tplink/EAPController/data"]]},
+    {"name":"openwebui","containers":["open-webui"],"mounts":[["open-webui","/app/backend/data"]]},
+    {"name":"uptimekuma","containers":["uptimekuma-UptimeKuma-1"],"mounts":[["uptimekuma-UptimeKuma-1","/app/data"]]},
+    {"name":"ntfy","containers":["ntfy"],"mounts":[["ntfy","/var/lib/ntfy"]]},
+    {"name":"dns","containers":["adguard-home"],"mounts":[["adguard-home","/opt/adguardhome/conf"],["adguard-home","/opt/adguardhome/work"]]}
+  ],
+  "online_mounts": [
+    ["homepage","/app/config"],
+    ["komodo-periphery-1","/home/abhi/Docker"],
+    ["voice-speech-to-phrase","/models"],
+    ["voice-speech-to-phrase","/train"],
+    ["voice-piper","/data"]
+  ],
+  "discardable_mounts": [
+    ["omada-controller","/opt/tplink/EAPController/logs"],
+    ["mosquitto","/mosquitto/log"]
+  ]
+}

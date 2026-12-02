@@ -1,0 +1,2 @@
+# Local Scrypted analysis recovery only; no scheduled/blanket container restarts.
+* * * * * /usr/bin/flock -n /tmp/scrypted-motion-watchdog-abhi.lock /usr/bin/docker exec scrypted node /server/volume/motion-watchdog/motion-watchdog.cjs 2>&1 | /usr/bin/logger -t scrypted-motion-watchdog

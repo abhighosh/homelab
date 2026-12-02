@@ -1,0 +1,127 @@
+#!/usr/bin/python3
+"""Retry GNOME idle suspend after an inhibitor blocked its one-shot attempt."""
+import argparse
+import os
+import pwd
+import re
+import subprocess
+import time
+
+
+def eligible(idle_ms, timeout, action, ssh_active, session_blocked, sleep_blocked):
+    return (action == "suspend" and timeout > 0 and idle_ms >= timeout * 1000
+            and not (ssh_active or session_blocked or sleep_blocked))
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, timeout=10).strip()
+
+
+def request_suspend():
+    # systemctl's client-side checks conflate other logged-in sessions with
+    # inhibitors. Ask logind directly, keeping its atomic inhibitor check.
+    # SD_LOGIND_ROOT_CHECK_INHIBITORS (1) honours block AND block-weak locks
+    # for this root service. Never use SD_LOGIND_SKIP_INHIBITORS (16).
+    subprocess.run([
+        "busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager", "SuspendWithFlags", "t", "1",
+    ], timeout=30, check=True)
+
+
+def inspect(user):
+    from gi.repository import Gio
+
+    account = pwd.getpwnam(user)
+    uid = account.pw_uid
+    address = f"unix:path=/run/user/{uid}/bus"
+    if not os.path.exists(f"/run/user/{uid}/bus"):
+        raise RuntimeError("Graphical user bus is unavailable")
+
+    def session_command(*args):
+        return command("setpriv", f"--reuid={user}", f"--regid={account.pw_gid}",
+                       "--init-groups", "env",
+                       f"HOME={account.pw_dir}", f"USER={user}", f"LOGNAME={user}",
+                       f"DBUS_SESSION_BUS_ADDRESS={address}",
+                       f"XDG_RUNTIME_DIR=/run/user/{uid}", *args)
+
+    def session_call(dest, path, method, *args):
+        return session_command("gdbus", "call", "--session", "--dest", dest,
+                               "--object-path", path, "--method", method, *args)
+
+    action = session_command("gsettings", "get",
+                             "org.gnome.settings-daemon.plugins.power",
+                             "sleep-inactive-ac-type").strip("'")
+    timeout = int(session_command("gsettings", "get",
+                                 "org.gnome.settings-daemon.plugins.power",
+                                 "sleep-inactive-ac-timeout"))
+    idle_result = session_call("org.gnome.Mutter.IdleMonitor",
+                              "/org/gnome/Mutter/IdleMonitor/Core",
+                              "org.gnome.Mutter.IdleMonitor.GetIdletime")
+    match = re.fullmatch(r"\(uint64 (\d+),\)", idle_result)
+    if not match:
+        raise RuntimeError("Unrecognised desktop idle response")
+    idle_ms = int(match[1])
+    blocked_result = session_call("org.gnome.SessionManager",
+                                 "/org/gnome/SessionManager",
+                                 "org.gnome.SessionManager.IsInhibited", "12")
+    if blocked_result not in ("(true,)", "(false,)"):
+        raise RuntimeError("Unrecognised session inhibitor response")
+
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    inhibitors = bus.call_sync(
+        "org.freedesktop.login1", "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager", "ListInhibitors", None, None,
+        Gio.DBusCallFlags.NONE, 10000, None).unpack()[0]
+    sleep_blocked = any("sleep" in item[0].split(":")
+                        and item[3] in ("block", "block-weak") for item in inhibitors)
+    ssh_active = bool(command("ss", "-Htn", "state", "established", "( sport = :22 )"))
+    # The desktop policy is for AC power. On battery, leave GNOME in charge.
+    from gi.repository import GLib
+    on_battery = bus.call_sync(
+        "org.freedesktop.UPower", "/org/freedesktop/UPower",
+        "org.freedesktop.DBus.Properties", "Get",
+        GLib.Variant("(ss)", ("org.freedesktop.UPower", "OnBattery")), None,
+        Gio.DBusCallFlags.NONE, 10000, None).unpack()[0]
+    state = dict(idle_ms=idle_ms, timeout=timeout, action=action,
+                 ssh_active=ssh_active, session_blocked=blocked_result == "(true,)",
+                 sleep_blocked=sleep_blocked)
+    return state, eligible(**state) and not on_battery
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--user", default="gaming")
+    parser.add_argument("--check", action="store_true", help="Report only; never suspend")
+    args = parser.parse_args()
+    if args.check:
+        state, ready = inspect(args.user)
+        print(dict(state, eligible=ready))
+        return
+    ready_since = None
+    last_error = None
+    while True:
+        try:
+            _, ready = inspect(args.user)
+            last_error = None
+            if not ready:
+                ready_since = None
+            elif ready_since is None:
+                ready_since = time.monotonic()
+            elif time.monotonic() - ready_since >= 60:
+                print("Desktop idle and blockers clear for 60s; retrying suspend", flush=True)
+                # Recheck inhibitors at the point of suspension, including any
+                # SSH/stream blocker acquired since inspect(). Never bypass them.
+                request_suspend()
+                ready_since = None
+        except Exception as exc:
+            # Fail closed: a missing bus or failed check must NEVER cause sleep.
+            ready_since = None
+            message = str(exc)
+            if message != last_error:
+                print(f"Skipping idle suspend: {message}", flush=True)
+                last_error = message
+        time.sleep(30)
+
+
+if __name__ == "__main__":
+    main()

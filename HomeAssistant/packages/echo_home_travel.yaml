@@ -1,0 +1,120 @@
+# TomTom is active; change provider to waze for an explicit rollback.
+echo_home_travel:
+  provider: tomtom
+
+input_boolean:
+  echo_travel_enabled:
+    name: Enable travel · Share route locations with TomTom
+    icon: mdi:car-connected
+
+input_text:
+  echo_travel_origin:
+    name: Travel starting point · Coordinates or zone
+    max: 255
+    icon: mdi:map-marker-radius
+  echo_travel_1_name:
+    name: Travel destination 1 · Name
+    max: 60
+    icon: mdi:map-marker
+  echo_travel_1_address:
+    name: Travel destination 1 · Address or postcode
+    max: 255
+    icon: mdi:map-marker-outline
+  echo_travel_2_name:
+    name: Travel destination 2 · Name
+    max: 60
+    icon: mdi:map-marker
+  echo_travel_2_address:
+    name: Travel destination 2 · Address or postcode
+    max: 255
+    icon: mdi:map-marker-outline
+
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: /5
+      - trigger: state
+        entity_id:
+          - input_text.echo_travel_1_address
+          - input_text.echo_travel_2_address
+          - input_text.echo_travel_origin
+          - input_boolean.echo_travel_enabled
+        for: '00:00:03'
+      - trigger: state
+        entity_id: zone.home
+        attribute: latitude
+      - trigger: state
+        entity_id: zone.home
+        attribute: longitude
+    actions:
+      - variables:
+          travel_results: []
+      - repeat:
+          for_each: ['1', '2']
+          sequence:
+            - variables:
+                destination: "{{ states('input_text.echo_travel_' ~ repeat.item ~ '_address') | trim }}"
+                route: {routes: []}
+            - if:
+                - condition: template
+                  value_template: "{{ is_state('input_boolean.echo_travel_enabled', 'on') and destination not in ['', 'unknown', 'unavailable'] }}"
+              then:
+                - action: echo_home_travel.get_travel_times
+                  data:
+                    destination: '{{ destination }}'
+                  response_variable: route
+                  continue_on_error: true
+            - variables:
+                travel_results: >-
+                  {% set routes = route.get('routes', []) if route is mapping else [] %}
+                  {% set best = (routes | sort(attribute='duration') | first) if routes else none %}
+                  {{ travel_results + [dict(destination=destination,
+                     error=route.get('error', ''),
+                     traffic_level=(best.get('traffic_level', 'unknown') if best is not none else 'unknown'),
+                     delay_minutes=(best.get('delay_minutes') if best is not none else none),
+                     baseline_minutes=(best.get('baseline_minutes') if best is not none else none),
+                     provider=(best.get('provider', 'waze') if best is not none else ''),
+                     minutes=(best.duration if best is not none else none),
+                     fetched_at=(as_timestamp(now()) if best is not none else none))] }}
+    sensor:
+      - name: Echo travel 1
+        unique_id: echo_home_travel_1
+        icon: mdi:car-clock
+        state: >-
+          {{ 'not_configured' if travel_results[0].destination in ['', 'unknown', 'unavailable']
+             else 'disabled' if not is_state('input_boolean.echo_travel_enabled', 'on')
+             else 'ok' if travel_results[0].minutes is not none else 'unavailable' }}
+        attributes:
+          minutes: '{{ travel_results[0].minutes }}'
+          destination: '{{ travel_results[0].destination }}'
+          fetched_at: '{{ travel_results[0].fetched_at }}'
+          error: '{{ travel_results[0].error }}'
+          traffic_level: '{{ travel_results[0].traffic_level }}'
+          delay_minutes: '{{ travel_results[0].delay_minutes }}'
+          baseline_minutes: '{{ travel_results[0].baseline_minutes }}'
+          provider: '{{ travel_results[0].provider }}'
+      - name: Echo travel 2
+        unique_id: echo_home_travel_2
+        icon: mdi:car-clock
+        state: >-
+          {{ 'not_configured' if travel_results[1].destination in ['', 'unknown', 'unavailable']
+             else 'disabled' if not is_state('input_boolean.echo_travel_enabled', 'on')
+             else 'ok' if travel_results[1].minutes is not none else 'unavailable' }}
+        attributes:
+          minutes: '{{ travel_results[1].minutes }}'
+          destination: '{{ travel_results[1].destination }}'
+          fetched_at: '{{ travel_results[1].fetched_at }}'
+          error: '{{ travel_results[1].error }}'
+          traffic_level: '{{ travel_results[1].traffic_level }}'
+          delay_minutes: '{{ travel_results[1].delay_minutes }}'
+          baseline_minutes: '{{ travel_results[1].baseline_minutes }}'
+          provider: '{{ travel_results[1].provider }}'
+
+recorder:
+  exclude:
+    entities:
+      - input_text.echo_travel_1_address
+      - input_text.echo_travel_2_address
+      - input_text.echo_travel_origin

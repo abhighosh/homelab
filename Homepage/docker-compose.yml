@@ -1,6 +1,6 @@
 services:
   docker-proxy:
-    image: ghcr.io/tecnativa/docker-socket-proxy:v0.4.2
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
     container_name: homepage-docker-proxy
     restart: unless-stopped
     environment:
@@ -22,7 +22,7 @@ services:
       - docker-api
 
   glances-pi:
-    image: nicolargo/glances:4.5.4-full
+    image: nicolargo/glances:4.5.8-full
     container_name: glances-pi
     restart: unless-stopped
     pid: host
@@ -43,7 +43,11 @@ services:
       - metrics
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:v1.13.1
+    image: ghcr.io/gethomepage/homepage:v2.7.0
+    # Pin split DNS rather than inheriting temporary pre-Tailscale boot DNS.
+    # Docker's embedded resolver still resolves Compose service names.
+    dns:
+      - 192.168.0.220
     restart: unless-stopped
     container_name: homepage
     depends_on:

@@ -16,3 +16,9 @@ topic read homeassistant/status
 # The container health check only needs a broker-owned status topic.
 user healthcheck
 topic read $SYS/broker/uptime
+
+# Zigbee2MQTT may only use its own state/control namespace and HA discovery.
+user zigbee2mqtt
+topic readwrite zigbee2mqtt/#
+topic write homeassistant/#
+topic read homeassistant/status

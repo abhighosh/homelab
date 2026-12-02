@@ -1,0 +1,24 @@
+version: 5
+homeassistant:
+  enabled: true
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://192.168.0.220:1883
+  user: zigbee2mqtt
+  password: '!secrets.yaml mqtt_password'
+serial:
+  port: tcp://192.168.0.26:6638
+  adapter: ember
+  baudrate: 115200
+  rtscts: false
+frontend:
+  enabled: true
+  port: 8080
+  auth_token: '!secrets.yaml frontend_token'
+  url: https://zigbee2mqtt.abhighosh.co.uk
+advanced:
+  channel: 20
+  network_key: GENERATE
+  pan_id: GENERATE
+  ext_pan_id: GENERATE
+  log_level: info

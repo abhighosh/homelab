@@ -1,0 +1,240 @@
+# Supported MA history API; credentials stay in the existing integration.
+input_text:
+  echo_music_last_item:
+    name: Echo selected music URI
+    max: 255
+  echo_music_phase:
+    name: Echo music phase
+    max: 100
+    initial: Ready
+
+shell_command:
+  echo_prepare_music: >-
+    python /config/packages/echo_prepare_music.py {{ music_uri | base64_encode }}
+
+command_line:
+  - sensor:
+      name: Echo recent music
+      unique_id: echo_recent_music
+      command: python /config/packages/echo_recent_music.py
+      command_timeout: 20
+      scan_interval: 60
+      value_template: "{{ value_json.status }}"
+      json_attributes:
+        - items
+        - queues
+
+template:
+  - sensor:
+      - name: Echo music progress
+        unique_id: echo_music_progress
+        icon: >-
+          {{ 'mdi:timer-sand' if is_state('binary_sensor.echo_music_busy', 'on')
+             else 'mdi:music' }}
+        state: >-
+          {% set phase = states('input_text.echo_music_phase') %}
+          {% if is_state('binary_sensor.echo_music_busy', 'on') %}
+            {{ phase }}
+          {% elif phase in ['Preparing selection…', 'Preparing mix…', 'Starting playback…'] %}
+            Could not start — try again
+          {% elif phase in ['Enabling shuffle…', 'Disabling shuffle…'] %}
+            Shuffle not confirmed — try again
+          {% elif phase in ['Playing', 'Ready', 'Shuffle on', 'Shuffle off', 'Mix — shuffle locked'] %}
+            {% set player = {'Kitchen': 'media_player.kitchen',
+              'Snug': 'media_player.snug',
+              'Master Bedroom - Echo Show': 'media_player.echo_show_1',
+              'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+              'Spotify': 'media_player.spotify_agonline'}.get(states('input_select.echo_media_player'), '') %}
+            {{ {'playing': 'Playing', 'paused': 'Paused', 'buffering': 'Buffering…',
+                'idle': 'Idle', 'off': 'Off', 'unavailable': 'Player unavailable',
+                'unknown': 'Player unavailable'}.get(states(player), 'Ready') }}
+          {% else %}
+            {{ phase }}
+          {% endif %}
+  - select:
+      - name: Echo recent music
+        unique_id: echo_recent_music_selector
+        icon: mdi:history
+        state: >-
+          {% set items = state_attr('sensor.echo_recent_music', 'items') or [] %}
+          {% set ns = namespace(label='Choose recent music…') %}
+          {% for item in items %}
+            {% if item.uri == states('input_text.echo_music_last_item') %}
+              {% set ns.label = item.label | default(item.name) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.label }}
+        options: >-
+          {% set items = state_attr('sensor.echo_recent_music', 'items') or [] %}
+          {% set ns = namespace(labels=['Choose recent music…']) %}
+          {% for item in items %}
+            {% set ns.labels = ns.labels + [item.label | default(item.name)] %}
+          {% endfor %}
+          {{ ns.labels }}
+        select_option:
+          - condition: template
+            value_template: "{{ option != 'Choose recent music…' }}"
+          - condition: state
+            entity_id: script.echo_play_recent_music
+            state: 'off'
+          - condition: state
+            entity_id: script.echo_set_shuffle
+            state: 'off'
+          - variables:
+              items: "{{ state_attr('sensor.echo_recent_music', 'items') or [] }}"
+              chosen_item: >-
+                {{ (items | selectattr('label', 'eq', option) | list | first) | default({}) }}
+          - condition: template
+            value_template: "{{ chosen_item | count > 0 }}"
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.echo_music_last_item
+            data:
+              value: "{{ chosen_item.uri }}"
+          # Return immediately; further starts are ignored while progress is shown.
+          - action: script.turn_on
+            target:
+              entity_id: script.echo_play_recent_music
+            data:
+              variables:
+                music_uri: "{{ chosen_item.uri }}"
+                mix: false
+
+script:
+  echo_play_recent_music:
+    alias: Echo · Play recent music
+    mode: single
+    max_exceeded: silent
+    fields:
+      mix:
+        default: false
+        selector:
+          boolean:
+      music_uri:
+        selector:
+          text:
+    sequence:
+      - condition: state
+        entity_id: script.echo_set_shuffle
+        state: 'off'
+      - variables:
+          items: "{{ state_attr('sensor.echo_recent_music', 'items') or [] }}"
+          chosen_uri: "{{ music_uri | default(states('input_text.echo_music_last_item'), true) }}"
+          chosen_item: >-
+            {{ (items | selectattr('uri', 'eq', music_uri | default(states('input_text.echo_music_last_item'), true)) | list | first) | default({}) }}
+          player: >-
+            {{ {'Kitchen': 'media_player.kitchen',
+                'Snug': 'media_player.snug',
+                'Master Bedroom - Echo Show': 'media_player.echo_show_1', 'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7'}
+               .get(states('input_select.echo_media_player'), '') }}
+      - if:
+          - condition: template
+            value_template: "{{ player == '' }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Choose a speaker
+              message: Select Kitchen, Snug or Master Bedroom - Echo Show before playing recent music.
+              notification_id: echo_music_choose_speaker
+          - stop: No Music Assistant speaker selected
+      - condition: template
+        value_template: >-
+          {{ states('sensor.echo_recent_music') == 'ok' and
+             chosen_item | count > 0 and
+             chosen_item.available | default(true) }}
+      # Radio stations are already continuous streams, not mix seeds. Reject
+      # explicitly rather than silently restarting them as ordinary playback.
+      - if:
+          - condition: template
+            value_template: >-
+              {{ mix | default(false) and chosen_item.type not in ['album', 'playlist'] }}
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.echo_music_phase
+            data:
+              value: Mix unavailable for this selection — use Play
+          - stop: Radio stations cannot seed an endless mix
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.echo_music_phase
+        data:
+          value: "{{ 'Preparing mix…' if mix | default(false) else 'Preparing selection…' }}"
+      - if:
+          - condition: template
+            value_template: "{{ not mix | default(false) }}"
+        then:
+          - action: shell_command.echo_prepare_music
+            data:
+              music_uri: "{{ chosen_uri }}"
+            response_variable: preparation
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ preparation.returncode != 0 or
+                     not (preparation.stdout | from_json({'ready': false})).ready }}
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.echo_music_phase
+                data:
+                  value: Could not prepare — current music kept
+              - stop: Preparation failed before handover
+      - variables:
+          spotify_sources: "{{ chosen_item.spotify_sources | default([]) }}"
+          previous_players: >-
+            {% set ns = namespace(players=[]) %}
+            {% for entity in integration_entities('music_assistant') %}
+              {% set uri = state_attr(entity, 'media_content_id') or '' %}
+              {% if entity.startswith('media_player.') and entity != player and
+                    states(entity) in ['playing', 'paused', 'buffering'] and
+                    uri.split('://')[0] in spotify_sources %}
+                {% set ns.players = ns.players + [entity] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.players }}
+      - if:
+          - condition: template
+            value_template: "{{ previous_players | count > 0 }}"
+        then:
+          # Stop rather than pause: Soloist must release the audio session.
+          - action: media_player.media_stop
+            target:
+              entity_id: "{{ previous_players }}"
+          - wait_template: >-
+              {% set ns = namespace(stopped=true) %}
+              {% for entity in previous_players %}
+                {% if states(entity) in ['playing', 'paused', 'buffering'] %}
+                  {% set ns.stopped = false %}
+                {% endif %}
+              {% endfor %}
+              {{ ns.stopped }}
+            timeout: '00:00:10'
+            continue_on_timeout: false
+          - delay: '00:00:01'
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.echo_music_phase
+        data:
+          value: "{{ 'Preparing mix…' if mix | default(false) else 'Starting playback…' }}"
+      - action: music_assistant.play_media
+        target:
+          entity_id: "{{ player }}"
+        data:
+          media_id: >-
+            {{ 'radio_playlist://playlist/' ~ chosen_uri
+               if mix | default(false)
+               else chosen_uri }}
+          enqueue: replace
+          username: echo panels
+      - wait_template: "{{ is_state(player, 'playing') }}"
+        timeout: '00:00:20'
+        continue_on_timeout: true
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.echo_music_phase
+        data:
+          value: "{{ 'Playing' if wait.completed else 'Not started — try again' }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.echo_recent_music

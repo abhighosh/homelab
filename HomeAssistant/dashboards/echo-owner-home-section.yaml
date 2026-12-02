@@ -1,0 +1,259 @@
+type: grid
+column_span: 2
+card_mod:
+  style: !include echo-tall-home-style.yaml
+cards:
+  - type: grid
+    columns: 10
+    square: false
+    grid_options: {columns: 24, rows: 2}
+    card_mod:
+      style: !include echo-home-top-grid-style.yaml
+    cards:
+      - type: picture-elements
+        image: /local/echo-clock-background.svg
+        card_mod:
+          style: |
+            :host {min-height:0}
+            ha-card, #root {height:100%;min-height:0}
+            ha-card {position:relative;overflow:hidden}
+            /* The blank SVG is a backdrop, not an aspect-ratio sizing source.
+               Otherwise a wide desktop makes it taller than its grid slot. */
+            hui-image {position:absolute;inset:0;width:100%;height:100%}
+        elements:
+          - type: state-label
+            entity: sensor.echo_clock_date
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            style:
+              left: 50%
+              top: var(--echo-clock-date-top, calc(50% - 27px))
+              transform: translate(-50%, -50%)
+              font-size: var(--echo-clock-date-size, 14px)
+              font-weight: 500
+              white-space: nowrap
+          - type: state-label
+            entity: sensor.echo_clock_time
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            style:
+              left: 50%
+              top: var(--echo-clock-time-top, calc(50% + 11px))
+              transform: translate(-50%, -50%)
+              font-size: var(--echo-clock-font-size, 56px)
+              font-weight: 600
+              line-height: 1
+      - type: weather-forecast
+        tap_action: {action: navigate, navigation_path: /echo-show/weather}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: weather.forecast_home
+        name: Weather
+        show_current: false
+        show_forecast: true
+        forecast_type: hourly
+        round_temperature: true
+        forecast_slots: 12
+      - type: custom:echo-navigation-card
+        playback_feedback: true
+        compact_media: true
+        navigation_path: /echo-show/media
+        entity_selector: input_select.echo_media_player
+        player_entities:
+          Kitchen: media_player.kitchen
+          Snug: media_player.snug
+          Master Bedroom - Echo Show: media_player.echo_show_1
+          Study - Echo Show: media_player.echo_show_2
+          Kitchen - Echo Show: media_player.echo_show_3
+          Ground Floor Hall - Echo Show: media_player.echo_show_4
+          Guest Double Bedroom - Echo Show: media_player.echo_show_5
+          Second Floor Green Bedroom - Echo Show: media_player.echo_show_6
+          Kitchen - Echo Show 8: media_player.echo_show_7
+          Spotify: media_player.spotify_agonline
+        card:
+          type: media-control
+          entity: media_player.kitchen
+          name: Kitchen
+      # One native, hourly-bucketed history graph; only mounted on taller screens.
+      # Label the sensor honestly: this is the hall thermostat, not the Show's room.
+      - type: conditional
+        conditions:
+          - condition: screen
+            media_query: '(min-width:850px) and (min-height:700px) and (max-aspect-ratio:19/10)'
+        card:
+          type: sensor
+          entity: sensor.thermostat_2_current_temperature
+          name: Hall thermostat · 12 hours
+          graph: line
+          hours_to_show: 12
+          detail: 1
+          tap_action: {action: navigate, navigation_path: /echo-show/climate}
+          hold_action: {action: none}
+          double_tap_action: {action: none}
+          card_mod:
+            style: |
+              ha-card {height:100%;min-height:0;overflow:hidden}
+  - type: grid
+    columns: 5
+    square: false
+    grid_options: {columns: 24, rows: 2}
+    cards:
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: binary_sensor.cat_in_forbidden_room
+            state: "off"
+        card:
+          type: tile
+          tap_action: {action: navigate, navigation_path: /echo-show/presence}
+          icon_tap_action: {action: navigate, navigation_path: /echo-show/presence}
+          hold_action: {action: none}
+          double_tap_action: {action: none}
+          entity: sensor.echo_cat_location
+          name: Cat
+          icon: mdi:cat
+          color: green
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: binary_sensor.cat_in_forbidden_room
+            state_not: "off"
+        card:
+          type: tile
+          tap_action: {action: navigate, navigation_path: /echo-show/presence}
+          icon_tap_action: {action: navigate, navigation_path: /echo-show/presence}
+          hold_action: {action: none}
+          double_tap_action: {action: none}
+          entity: sensor.echo_cat_location
+          name: Cat
+          icon: mdi:alert-circle
+          color: red
+      - type: tile
+        tap_action: {action: navigate, navigation_path: /echo-show/overview}
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/overview}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: sensor.echo_vacuum_summary
+        name: Vacuum
+        icon: mdi:robot-vacuum
+      - type: tile
+        tap_action: {action: navigate, navigation_path: /echo-show/overview}
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/overview}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: sensor.echo_mower_summary
+        name: Mower
+        icon: mdi:robot-mower
+      - type: tile
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/climate}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: binary_sensor.thermostat_2_state
+        name: Heating
+        icon: mdi:radiator
+        color: orange
+        tap_action:
+          action: navigate
+          navigation_path: /echo-show/climate
+      - type: tile
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/climate}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: sensor.thermostat_2_current_temperature
+        name: Hallway
+        icon: mdi:home-thermometer-outline
+        color: orange
+        tap_action:
+          action: navigate
+          navigation_path: /echo-show/climate
+      - type: tile
+        tap_action: {action: navigate, navigation_path: /echo-show/presence}
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/presence}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: sensor.echo_abhi_location
+        name: Abhi
+        icon: mdi:cellphone-marker
+        color: blue
+      - type: tile
+        icon_tap_action: {action: toggle, confirmation: {text: 'Change the vacuum schedule?'}}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: input_boolean.roborock_schedule_enabled
+        name: Vacuum schedule
+        icon: mdi:calendar-clock
+        color: green
+        tap_action:
+          action: toggle
+          confirmation:
+            text: Change the vacuum schedule?
+      - type: tile
+        icon_tap_action: {action: perform-action, confirmation: {text: 'Change the mower schedule?'}, perform_action: script.turn_on, target: {entity_id: script.mower_schedule_toggle_with_feedback}}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: switch.garden_rodney_enable_schedule
+        name: Mower schedule
+        icon: mdi:calendar-clock
+        color: green
+        visibility:
+          - condition: state
+            entity: input_boolean.mower_schedule_update_pending
+            state: "off"
+        tap_action:
+          action: perform-action
+          perform_action: script.turn_on
+          target:
+            entity_id: script.mower_schedule_toggle_with_feedback
+          confirmation:
+            text: Change the mower schedule?
+      - type: tile
+        icon_tap_action: {action: none}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: input_boolean.mower_schedule_update_pending
+        name: Updating schedule…
+        icon: mdi:progress-clock
+        color: amber
+        hide_state: true
+        visibility:
+          - condition: state
+            entity: input_boolean.mower_schedule_update_pending
+            state: "on"
+        tap_action:
+          action: none
+      - type: tile
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/climate}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: binary_sensor.thermostat_2_hotwater_state
+        name: Hot water
+        icon: mdi:water-boiler
+        color: blue
+        tap_action:
+          action: navigate
+          navigation_path: /echo-show/climate
+      - type: tile
+        icon_tap_action: {action: navigate, navigation_path: /echo-show/climate}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: climate.thermostat_2
+        name: Target temp
+        icon: mdi:thermometer-chevron-up
+        state_content: temperature
+        tap_action:
+          action: navigate
+          navigation_path: /echo-show/climate
+  - type: custom:echo-lighting-card
+    compact: true
+    room_only: true
+    layout: horizontal
+    navigation_path: /echo-show/lighting
+    grid_options: {columns: 24, rows: 1}

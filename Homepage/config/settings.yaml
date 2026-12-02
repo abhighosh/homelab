@@ -12,14 +12,26 @@ hideVersion: true
 disableIndexing: true
 
 layout:
-  Status & Control:
+  Status:
     style: row
     columns: 6
+    useEqualHeights: true
     icon: mdi-server-network
+  Home:
+    style: row
+    columns: 3
+    useEqualHeights: false
+    icon: mdi-home
   Applications:
     style: row
-    columns: 4
+    columns: 3
+    useEqualHeights: true
     icon: mdi-apps
+  Control:
+    style: row
+    columns: 3
+    useEqualHeights: false
+    icon: mdi-toggle-switch
   Development:
     style: row
     columns: 3

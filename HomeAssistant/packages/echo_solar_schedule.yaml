@@ -1,0 +1,19 @@
+shell_command:
+  echo_solar_screensaver_schedule: python /config/packages/echo_solar_schedule.py
+
+automation:
+  - id: echo_solar_screensaver_schedule
+    alias: Echo Shows · Sunrise sunset screensaver schedule
+    description: >-
+      Stores daily solar times in the fleet leader's native scheduler. Runs at
+      00:05 and retries hourly; unchanged values are not written. Cached native
+      times remain usable if Home Assistant or Wi-Fi is temporarily unavailable.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: '5'
+    actions:
+      - action: shell_command.echo_solar_screensaver_schedule

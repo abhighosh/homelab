@@ -1,0 +1,25 @@
+# One-off migration: once its private pending queue is empty, this is a no-op.
+shell_command:
+  echo_camera_auth_repair: python /config/packages/echo_camera_auth_repair.py run
+
+automation:
+  - id: echo_camera_finish_online_auth_repair
+    alias: Echo cameras · Finish pending online credential repairs
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id:
+          - sensor.ground_floor_hall_echo_show_remote_admin
+          - sensor.guest_double_bedroom_echo_show_remote_admin
+          - sensor.second_floor_green_bedroom_echo_show_remote_admin
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.platform == 'homeassistant' or
+             (trigger.to_state is not none and trigger.to_state.state.startswith('http') and
+              (trigger.from_state is none or trigger.from_state.state != trigger.to_state.state)) }}
+    actions:
+      - action: shell_command.echo_camera_auth_repair

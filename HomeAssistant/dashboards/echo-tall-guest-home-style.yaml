@@ -1,0 +1,9 @@
+|
+  @media (min-width: 850px) and (min-height: 600px) and (max-aspect-ratio: 19/10) {
+    .card:nth-child(-n+2) {
+      height: clamp(110px, calc((100dvh - 104px) * 0.30), 210px) !important;
+    }
+    .card:nth-child(n+3) {
+      height: clamp(190px, calc((100dvh - 104px) * 0.70 - 8px), 520px) !important;
+    }
+  }

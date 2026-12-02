@@ -1,0 +1,99 @@
+#!/bin/sh
+set -eu
+
+expected_sha256=ac2ea4e51409f062e221b7194772c415200efe4495d90e0bc82dba73936ee525
+firmware_name=edid/samsung-s90f.bin
+firmware_file="/usr/lib/firmware/$firmware_name"
+grub_dropin=/etc/default/grub.d/99-samsung-s90f-edid.cfg
+initramfs_hook=/etc/initramfs-tools/hooks/samsung-s90f-edid
+dracut_dropin=/etc/dracut.conf.d/99-samsung-s90f-edid.conf
+connector=HDMI-A-1
+action=${1:-install}
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run this script with sudo." >&2
+    exit 1
+fi
+
+script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+source_edid="$script_dir/samsung-s90f.edid"
+
+write_initramfs_hook() {
+    install -d -m 0755 "$(dirname "$initramfs_hook")"
+    printf '%s\n' \
+        '#!/bin/sh' \
+        'set -e' \
+        'PREREQ=""' \
+        'prereqs() { echo "$PREREQ"; }' \
+        'case "${1:-}" in prereqs) prereqs; exit 0 ;; esac' \
+        '. /usr/share/initramfs-tools/hook-functions' \
+        "copy_file firmware $firmware_file" \
+        >"$initramfs_hook"
+    chmod 0755 "$initramfs_hook"
+}
+
+configure_initramfs() {
+    if command -v dracut >/dev/null 2>&1; then
+        # Ubuntu 26.04 uses dracut behind update-initramfs.  Its compatibility
+        # package may still provide initramfs-tools helpers, so detect the
+        # active generator rather than assuming from the command name.
+        rm -f "$initramfs_hook"
+        install -d -m 0755 "$(dirname "$dracut_dropin")"
+        printf '%s\n' \
+            '# Include the TV EDID before DRM initialises.' \
+            "install_items+=\" $firmware_file \"" \
+            >"$dracut_dropin"
+    else
+        rm -f "$dracut_dropin"
+        write_initramfs_hook
+    fi
+}
+
+install_override() {
+    if [ ! -f "$source_edid" ]; then
+        echo "Missing $source_edid" >&2
+        exit 1
+    fi
+
+    actual_sha256=$(sha256sum "$source_edid" | awk '{print $1}')
+    if [ "$actual_sha256" != "$expected_sha256" ]; then
+        echo "Refusing unexpected Samsung EDID: $actual_sha256" >&2
+        exit 1
+    fi
+
+    install -d -m 0755 "$(dirname "$firmware_file")"
+    install -m 0644 "$source_edid" "$firmware_file"
+    configure_initramfs
+
+    install -d -m 0755 "$(dirname "$grub_dropin")"
+    printf '%s\n' \
+        '# Keep the Samsung S90F identity and display modes while the TV is asleep.' \
+        "GRUB_CMDLINE_LINUX_DEFAULT=\"\${GRUB_CMDLINE_LINUX_DEFAULT:+\$GRUB_CMDLINE_LINUX_DEFAULT }drm.edid_firmware=$connector:$firmware_name\"" \
+        >"$grub_dropin"
+
+    update-initramfs -u -k all
+    update-grub
+
+    echo "Installed the stable Samsung S90F EDID for $connector."
+    echo "Reboot, then verify the display identity, 4K/120 Hz, VRR, and HDR."
+}
+
+remove_override() {
+    rm -f \
+        "$grub_dropin" \
+        "$initramfs_hook" \
+        "$dracut_dropin" \
+        "$firmware_file"
+    update-initramfs -u -k all
+    update-grub
+    echo "Removed the Samsung EDID override. Reboot to return to the TV-provided EDID."
+}
+
+case "$action" in
+    install) install_override ;;
+    remove) remove_override ;;
+    *)
+        echo "Usage: $0 [install|remove]" >&2
+        exit 2
+        ;;
+esac

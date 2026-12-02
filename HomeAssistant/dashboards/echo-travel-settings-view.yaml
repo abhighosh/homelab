@@ -1,0 +1,5 @@
+title: Travel destinations
+path: travel-settings
+icon: mdi:car-clock
+subview: true
+cards: !include echo-travel-settings-cards.yaml

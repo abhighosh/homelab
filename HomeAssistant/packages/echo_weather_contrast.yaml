@@ -1,0 +1,42 @@
+# Only the leader is changed: Kiosk Satellite's Echo Shows fleet profile shares
+# the native colour with compatible followers, including future enrolments.
+shell_command:
+  echo_weather_clock_contrast: >-
+    python /config/packages/echo_weather_contrast.py {{ payload | to_json | base64_encode }}
+
+automation:
+  - id: echo_weather_clock_fleet_contrast
+    alias: Echo Shows · Weather clock fleet contrast
+    description: >-
+      Dark charcoal for pale daytime scenes; white from sunset to sunrise and for
+      darker weather. Shares clock/weather colours through the leader and
+      preserves each enrolled Echo's local widget entities when recolouring.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: weather.echo_launton_forecast
+      # Kiosk changes its base day/night scene at the sun state transition;
+      # +/-6 degree thresholds only affect the twilight tint.
+      - trigger: state
+        entity_id: sun.sun
+        to:
+          - above_horizon
+          - below_horizon
+      # Retry after outages and correct drift without rewriting unchanged values.
+      - trigger: time_pattern
+        minutes: '/5'
+    actions:
+      - action: shell_command.echo_weather_clock_contrast
+        data:
+          payload: >-
+            {% set ns = namespace(values={}) %}
+            {% for entity in states
+               if entity.domain in ['weather', 'sun']
+               or entity.entity_id.endswith('_remote_admin') %}
+              {% set ns.values = dict(ns.values, **{entity.entity_id:
+                {'state': entity.state, 'attributes': dict(entity.attributes)}}) %}
+            {% endfor %}
+            {{ ns.values }}

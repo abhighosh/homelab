@@ -3,12 +3,29 @@ default_config:
 homeassistant:
   packages: !include_dir_named packages
 
-# Nginx Proxy Manager terminates HTTPS and reaches Home Assistant from the
-# shared proxy bridge. Do not broaden this to all private networks.
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 172.24.0.0/16
+# HTTP settings are UI-managed under Settings > System > Network.
+# For this installation, preserve Trust X-Forwarded-For and trusted proxy
+# 172.24.0.0/16 (NPM's Docker network). Do not re-add the deprecated http: YAML.
+
+lovelace:
+  dashboards:
+    echo-show:
+      mode: yaml
+      filename: dashboards/echo-scoped-dashboard.yaml
+      title: Echo Show
+      icon: mdi:monitor-dashboard
+      show_in_sidebar: true
+    echo-owner-template:
+      mode: yaml
+      filename: echo-dashboard.yaml
+      title: Echo layout source
+      show_in_sidebar: false
+    remote-access:
+      mode: yaml
+      filename: dashboards/remote-access-dashboard.yaml
+      title: Remote Access
+      icon: mdi:remote-desktop
+      show_in_sidebar: true
 
 automation: !include automations.yaml
 script: !include scripts.yaml

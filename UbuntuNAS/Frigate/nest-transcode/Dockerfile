@@ -1,4 +1,4 @@
-FROM ghcr.io/blakeblackshear/frigate:0.17.2
+FROM ghcr.io/blakeblackshear/frigate:0.18.2
 
 RUN DEBIAN_FRONTEND=noninteractive apt-get update \
     && apt-get install -y --no-install-recommends \

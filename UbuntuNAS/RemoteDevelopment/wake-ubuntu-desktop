@@ -1,0 +1,32 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+broadcast=192.168.0.255
+desktop_host=ubuntu-desktop.tail65fb7.ts.net
+
+send_magic_packet() {
+    local port=$1
+
+    {
+        printf '\xff\xff\xff\xff\xff\xff'
+        for _ in {1..16}; do
+            printf '\xc8\x7f\x54\x68\x05\x15'
+        done
+    } | nc -4 -n -u -b -q 0 "$broadcast" "$port"
+}
+
+# Sending a magic packet to an already-running host is harmless. Using both
+# conventional ports also accommodates firmware that filters one of them.
+send_magic_packet 9
+send_magic_packet 7
+
+for _ in {1..60}; do
+    if nc -z -w 1 "$desktop_host" 22 2>/dev/null; then
+        echo "$desktop_host is awake and SSH is reachable."
+        exit 0
+    fi
+    sleep 2
+done
+
+echo "Timed out waiting for $desktop_host SSH after Wake-on-LAN." >&2
+exit 1

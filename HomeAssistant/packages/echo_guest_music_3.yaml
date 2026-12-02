@@ -1,0 +1,261 @@
+# Guest-only state and controls; native card appearance, restricted MA identity.
+input_text:
+  echo_show_3_guest_music_uri:
+    name: Guest selected music
+    max: 255
+  echo_show_3_guest_music_phase:
+    name: Guest music progress
+    max: 100
+
+command_line:
+  - sensor:
+      name: Echo show 3 guest music
+      unique_id: echo_show_3_guest_music_catalog
+      command: python3 /config/packages/echo_guest_music.py --device echo_show_3
+      command_timeout: 30
+      scan_interval: 120
+      value_template: "{{ value_json.status }}"
+      json_attributes: [recent, library]
+
+shell_command:
+  echo_guest_music_3_command: >-
+    python3 /config/packages/echo_guest_music.py --device echo_show_3 {{ payload | to_json | base64_encode }}
+
+script:
+  echo_show_3_guest_volume:
+    alias: Guest Echo · Local media volume
+    mode: queued
+    max: 20
+    fields:
+      operation:
+        required: true
+      level:
+        required: false
+    sequence:
+      - condition: state
+        entity_id: input_boolean.echo_show_3_guest_mode
+        state: 'on'
+      - condition: template
+        value_template: >-
+          {{ operation in ['set', 'up', 'down'] and
+             is_number(states('number.kitchen_echo_show_media_volume')) and
+             (operation != 'set' or
+              (level is defined and level is number and 0 <= level <= 1)) }}
+      - action: number.set_value
+        target:
+          entity_id: number.kitchen_echo_show_media_volume
+        data:
+          value: >-
+            {% set current = states('number.kitchen_echo_show_media_volume') | float %}
+            {% set requested = (level * 100) if operation == 'set'
+               else current + (5 if operation == 'up' else -5) %}
+            {{ [0, [100, requested] | min] | max | round(0) }}
+  echo_show_3_guest_music_command:
+    alias: Guest Echo · Music command
+    mode: queued
+    max: 3
+    fields:
+      payload:
+        required: true
+    sequence:
+      - condition: state
+        entity_id: input_boolean.echo_show_3_guest_mode
+        state: 'on'
+      - action: input_text.set_value
+        target: {entity_id: input_text.echo_show_3_guest_music_phase}
+        data:
+          value: "{{ 'Starting playback…' if payload.action == 'selection' else 'Updating playback…' }}"
+      - action: shell_command.echo_guest_music_3_command
+        data: {payload: '{{ payload }}'}
+        response_variable: response
+      - variables:
+          result: "{{ response.stdout | from_json({'ok': false, 'error': 'No response'}) }}"
+      - action: input_text.set_value
+        target: {entity_id: input_text.echo_show_3_guest_music_phase}
+        data:
+          value: "{{ 'Ready' if result.get('ok', false) else result.get('error', 'Playback failed')[:100] }}"
+      - if:
+          - condition: template
+            value_template: "{{ payload.action in ['selection', 'stop'] }}"
+        then:
+          - action: homeassistant.update_entity
+            target: {entity_id: sensor.echo_show_3_guest_music}
+
+  echo_show_3_guest_play_selection:
+    alias: Guest Echo · Play selection
+    sequence:
+      - action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: selection
+            uri: "{{ states('input_text.echo_show_3_guest_music_uri') }}"
+
+  echo_show_3_guest_shuffle:
+    alias: Guest Echo · Toggle shuffle
+    sequence:
+      - action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: shuffle
+            value: "{{ not state_attr('media_player.echo_show_3', 'shuffle') | bool(false) }}"
+
+  echo_show_3_guest_stop:
+    alias: Guest Echo · Stop music
+    sequence:
+      - action: script.echo_show_3_guest_music_command
+        data: {payload: {action: stop}}
+
+template:
+  - sensor:
+      - name: Echo show 3 guest player state
+        unique_id: echo_show_3_guest_player_state
+        state: "{{ states('media_player.echo_show_3') }}"
+        availability: "{{ is_state('input_boolean.echo_show_3_guest_mode', 'on') and has_value('media_player.echo_show_3') }}"
+        picture: "{{ state_attr('media_player.echo_show_3', 'entity_picture') or '' }}"
+        attributes:
+          media_title: "{{ state_attr('media_player.echo_show_3', 'media_title') }}"
+          media_artist: "{{ state_attr('media_player.echo_show_3', 'media_artist') }}"
+          media_album_name: "{{ state_attr('media_player.echo_show_3', 'media_album_name') }}"
+          media_content_id: "{{ state_attr('media_player.echo_show_3', 'media_content_id') }}"
+          media_content_type: "{{ state_attr('media_player.echo_show_3', 'media_content_type') }}"
+          media_duration: "{{ state_attr('media_player.echo_show_3', 'media_duration') }}"
+          media_position: "{{ state_attr('media_player.echo_show_3', 'media_position') }}"
+          media_position_updated_at: "{{ state_attr('media_player.echo_show_3', 'media_position_updated_at') }}"
+          volume_level: >-
+            {{ (states('number.kitchen_echo_show_media_volume') | float / 100)
+               if is_number(states('number.kitchen_echo_show_media_volume')) else none }}
+          is_volume_muted: "{{ state_attr('media_player.echo_show_3', 'is_volume_muted') }}"
+          shuffle: "{{ state_attr('media_player.echo_show_3', 'shuffle') }}"
+      - name: Echo show 3 guest music progress
+        unique_id: echo_show_3_guest_music_progress
+        state: "{{ states('input_text.echo_show_3_guest_music_phase') if has_value('input_text.echo_show_3_guest_music_phase') else 'Ready' }}"
+        icon: mdi:music
+      - name: Echo show 3 guest shuffle
+        unique_id: echo_show_3_guest_shuffle
+        state: "{{ 'on' if state_attr('media_player.echo_show_3', 'shuffle') | bool(false) else 'off' }}"
+        icon: "{{ 'mdi:shuffle' if state_attr('media_player.echo_show_3', 'shuffle') | bool(false) else 'mdi:shuffle-disabled' }}"
+  - select:
+      - name: Echo show 3 guest recent
+        unique_id: echo_show_3_guest_recent
+        state: >-
+          {% set items = state_attr('sensor.echo_show_3_guest_music', 'recent') or [] %}
+          {% set found = items | selectattr('uri', 'eq', states('input_text.echo_show_3_guest_music_uri')) | list %}
+          {{ found[0].label if found else 'Choose recent music…' }}
+        options: >-
+          {{ ['Choose recent music…'] + ((state_attr('sensor.echo_show_3_guest_music', 'recent') or []) | map(attribute='label') | list) }}
+        select_option:
+          - variables:
+              chosen: >-
+                {{ ((state_attr('sensor.echo_show_3_guest_music', 'recent') or []) | selectattr('label', 'eq', option) | list | first) | default({}) }}
+          - condition: template
+            value_template: "{{ chosen | count > 0 }}"
+          - action: input_text.set_value
+            target: {entity_id: input_text.echo_show_3_guest_music_uri}
+            data: {value: '{{ chosen.uri }}'}
+          - action: script.turn_on
+            target: {entity_id: script.echo_show_3_guest_music_command}
+            data:
+              variables:
+                payload: {action: selection, uri: '{{ chosen.uri }}'}
+      - name: Echo show 3 guest library
+        unique_id: echo_show_3_guest_library
+        state: >-
+          {% set items = state_attr('sensor.echo_show_3_guest_music', 'library') or [] %}
+          {% set found = items | selectattr('uri', 'eq', states('input_text.echo_show_3_guest_music_uri')) | list %}
+          {{ found[0].label if found else 'Choose music or radio…' }}
+        options: >-
+          {{ ['Choose music or radio…'] + ((state_attr('sensor.echo_show_3_guest_music', 'library') or []) | map(attribute='label') | list) }}
+        select_option:
+          - variables:
+              chosen: >-
+                {{ ((state_attr('sensor.echo_show_3_guest_music', 'library') or []) | selectattr('label', 'eq', option) | list | first) | default({}) }}
+          - condition: template
+            value_template: "{{ chosen | count > 0 }}"
+          - action: input_text.set_value
+            target: {entity_id: input_text.echo_show_3_guest_music_uri}
+            data: {value: '{{ chosen.uri }}'}
+          - action: script.turn_on
+            target: {entity_id: script.echo_show_3_guest_music_command}
+            data:
+              variables:
+                payload: {action: selection, uri: '{{ chosen.uri }}'}
+
+automation:
+  - id: echo_guest_player_3_initialize
+    alias: Guest Echo · Initialize artwork metadata
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - delay: '00:00:02'
+      - action: homeassistant.update_entity
+        target: {entity_id: media_player.echo_show_3_guest_player}
+
+media_player:
+  - platform: universal
+    name: Echo show 3 guest player
+    unique_id: echo_show_3_guest_player
+    # A metadata-only sensor avoids inheriting unrestricted Browse/source flags.
+    children: [sensor.echo_show_3_guest_player_state]
+    active_child_template: "{{ 'sensor.echo_show_3_guest_player_state' }}"
+    attributes:
+      state: sensor.echo_show_3_guest_player_state
+      volume_level: sensor.echo_show_3_guest_player_state|volume_level
+      is_volume_muted: sensor.echo_show_3_guest_player_state|is_volume_muted
+      shuffle: sensor.echo_show_3_guest_player_state|shuffle
+    commands:
+      media_play:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: play
+      media_pause:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: pause
+      media_stop:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: stop
+      media_next_track:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: next
+      media_previous_track:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: previous
+      volume_down:
+        action: script.echo_show_3_guest_volume
+        data:
+          operation: down
+      volume_up:
+        action: script.echo_show_3_guest_volume
+        data:
+          operation: up
+      volume_set:
+        action: script.echo_show_3_guest_volume
+        data:
+          operation: set
+          level: "{{ volume_level }}"
+      volume_mute:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: mute
+            value: "{{ is_volume_muted }}"
+      shuffle_set:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: shuffle
+            value: "{{ shuffle }}"
+      media_play_pause:
+        action: script.echo_show_3_guest_music_command
+        data:
+          payload:
+            action: "{{ 'pause' if is_state('media_player.echo_show_3', 'playing') else 'play' }}"

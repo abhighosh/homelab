@@ -1,0 +1,15 @@
+{
+  "position": "bottom_left",
+  "type": "entity",
+  "config": {
+    "entity": "sensor.echo_show_2_screensaver_music",
+    "name": "Now playing",
+    "label": "",
+    "attribute": "",
+    "show_name": false,
+    "color": "210,210,210",
+    "scale": -10,
+    "font": "default",
+    "font_weight": "regular"
+  }
+}

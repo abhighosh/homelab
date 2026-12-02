@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+# Queue suspend outside the SSH session so Home Assistant receives a clean
+# success response before the network disappears.
+exec /usr/bin/systemd-run \
+    --quiet \
+    --collect \
+    --unit=homeassistant-suspend \
+    --on-active=2s \
+    /usr/bin/systemctl --check-inhibitors=no suspend

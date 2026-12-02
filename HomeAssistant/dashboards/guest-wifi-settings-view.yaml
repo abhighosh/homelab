@@ -1,0 +1,23 @@
+title: Guest Wi-Fi
+path: guest-wifi
+icon: mdi:wifi
+cards:
+  - type: markdown
+    content: >-
+      Enter the existing guest network name and password below. The Echo
+      Show QR updates automatically a few seconds after saving.
+
+      Use a WPA personal password of 8–63 ASCII characters. Clearing either
+      setting hides the QR. This does not change the router settings.
+
+      The password is masked here, but Home Assistant administrators can
+      still access it. Anyone who can view the QR can recover the password.
+  - type: entities
+    title: Guest Wi-Fi settings
+    show_header_toggle: false
+    entities:
+      - input_text.guest_wifi_ssid
+      - input_text.guest_wifi_password
+      - entity: input_boolean.guest_wifi_qr_ready
+        name: QR available
+        type: simple-entity

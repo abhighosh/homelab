@@ -3,17 +3,19 @@ Description=Frigate camera stack
 Wants=network-online.target
 After=network-online.target docker.service
 Requires=docker.service
+PartOf=docker.service
 RequiresMountsFor=/srv/frigate
+StartLimitIntervalSec=0
 
 [Service]
-Type=oneshot
-RemainAfterExit=yes
+Type=simple
 WorkingDirectory=/home/abhi/Docker/UbuntuNAS/Frigate
 ExecStartPre=/usr/local/sbin/verify-frigate-media
-ExecStart=/usr/bin/docker compose up --detach --remove-orphans
-ExecStop=/usr/bin/docker compose down
+ExecStart=/usr/local/sbin/supervise-frigate-stack
+Restart=always
+RestartSec=15s
 TimeoutStartSec=10min
 TimeoutStopSec=2min
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target docker.service

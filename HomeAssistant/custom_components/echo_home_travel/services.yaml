@@ -1,0 +1,24 @@
+get_travel_times:
+  name: Get travel times
+  description: Resolve a destination using the cache, then request traffic-aware routes from Home using the configured routing provider.
+  fields:
+    origin:
+      name: Starting point
+      description: Exact latitude, longitude or a Home Assistant zone entity. Blank uses the shared Starting point field, or zone.home when that is blank. No origin address lookup is performed.
+      selector:
+        text:
+    destination:
+      name: Destination
+      required: true
+      selector:
+        text:
+resolve_destination:
+  name: Resolve travel destination
+  description: Resolve and cache a destination address or postcode. Home coordinates are not sent to the lookup service.
+  fields:
+    destination:
+      name: Destination
+      description: Non-confidential address, postcode, Home Assistant zone entity, or latitude and longitude.
+      required: true
+      selector:
+        text:

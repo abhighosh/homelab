@@ -1,0 +1,158 @@
+title: Weather
+path: weather
+icon: mdi:weather-partly-cloudy
+theme: echo_show_compact
+type: sections
+max_columns: 2
+dense_section_placement: true
+sections:
+  - type: grid
+    column_span: 2
+    card_mod:
+      style: !include echo-tall-weather-style.yaml
+    cards:
+      - type: tile
+        tap_action: {action: none}
+        icon_tap_action: {action: none}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: weather.echo_launton_forecast
+        name: Launton
+        vertical: true
+        card_mod:
+          style:
+            .: |
+              ha-tile-icon {
+                --tile-icon-size: 44px;
+                --mdc-icon-size: 40px;
+              }
+            ha-tile-container$: |
+              .content.vertical {
+                gap: 4px;
+                justify-content: center;
+              }
+        state_content:
+          - state
+          - temperature
+        grid_options: {columns: 6, rows: 1.85, min_rows: 1}
+      - type: weather-forecast
+        tap_action: {action: none}
+        hold_action: {action: none}
+        double_tap_action: {action: none}
+        entity: weather.echo_launton_forecast
+        name: Launton
+        show_current: false
+        show_forecast: true
+        forecast_type: daily
+        forecast_slots: 7
+        round_temperature: true
+        grid_options: {columns: 18, rows: 1.85, min_rows: 1}
+      - type: conditional
+        conditions:
+          - entity: sensor.echo_hourly_forecast
+            state_not: ok
+        card:
+          type: markdown
+          content: >-
+            {{ 'Showing a cached forecast while the weather service is unreachable.'
+               if is_state('sensor.echo_hourly_forecast', 'cached')
+               else 'Hourly forecast is currently unavailable.' }}
+        grid_options: {columns: 24}
+      - type: custom:echo-loading-card
+        responsive_chart: true
+        grid_options: {columns: 24, rows: 3}
+        card:
+          type: custom:apexcharts-card
+          section_mode: true
+          graph_span: 24h
+          span:
+            start: hour
+          update_interval: 5min
+          header:
+            show: true
+            title: Next 24 hours
+            show_states: false
+          now:
+            show: true
+            color: '#9e9e9e'
+            label: Now
+          yaxis:
+            - id: temperature
+              decimals: 0
+              align_to: 2
+              apex_config:
+                title: {text: °C}
+                forceNiceScale: false
+                stepSize: 2
+            - id: rain
+              opposite: true
+              min: 0
+              max: 100
+              decimals: 0
+              apex_config:
+                tickAmount: 4
+                title: {text: '%'}
+          apex_config:
+            chart:
+              width: 100%
+              redrawOnParentResize: false
+              height: 140
+              toolbar: {show: false}
+              animations: {enabled: false}
+            legend:
+              position: bottom
+              fontSize: 12px
+              offsetY: 3
+            plotOptions:
+              bar: {columnWidth: '55%'}
+            xaxis:
+              tooltip: {enabled: false}
+            grid:
+              borderColor: 'rgba(127,127,127,0.35)'
+              padding: {left: 8, right: 16, top: -20, bottom: 2}
+            tooltip:
+              shared: true
+              intersect: false
+              x: {format: 'ddd HH:mm'}
+          series:
+            # Warm full-height daytime shading stays distinct from blue rain bars.
+            # Missing day/night data stays unshaded.
+            - entity: sensor.echo_hourly_forecast
+              name: Daylight
+              yaxis_id: rain
+              type: area
+              color: '#b8b09a'
+              opacity: 0.15
+              stroke_width: 0
+              curve: stepline
+              data_generator: |
+                return (entity.attributes.forecast || []).map(row =>
+                  [new Date(row.datetime).getTime(), row.is_day === true ? 100 : 0]);
+              show:
+                legend_value: false
+                in_header: false
+            - entity: sensor.echo_hourly_forecast
+              name: Temperature
+              float_precision: 1
+              yaxis_id: temperature
+              type: line
+              color: '#ffb74d'
+              stroke_width: 3
+              curve: smooth
+              data_generator: |
+                return (entity.attributes.forecast || []).map(row =>
+                  [new Date(row.datetime).getTime(), row.temperature]);
+              show:
+                legend_value: false
+                extremas: true
+            - entity: sensor.echo_hourly_forecast
+              name: Chance of rain
+              yaxis_id: rain
+              type: column
+              color: '#64b5f6'
+              opacity: 0.4
+              data_generator: |
+                return (entity.attributes.forecast || []).map(row =>
+                  [new Date(row.datetime).getTime(), row.precipitation_probability]);
+              show:
+                legend_value: false

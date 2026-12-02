@@ -1,0 +1,15 @@
+# Starts in owner mode; restricted guest enrollment must precede a mode selector.
+homeassistant:
+  customize:
+    media_player.echo_show_7:
+      icon: mdi:speaker
+input_boolean:
+  echo_show_7_guest_mode:
+    name: Kitchen Show 8 · Guest mode
+    icon: mdi:account-lock
+  echo_show_7_guest_heating:
+    name: Kitchen Show 8 · Allow guest heating
+    icon: mdi:radiator
+  echo_show_7_guest_hot_water:
+    name: Kitchen Show 8 · Allow guest hot water
+    icon: mdi:water-boiler

@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Recover the NAS camera containers only while the recording disk is safe."""
+
+import json
+import signal
+import subprocess
+import threading
+import time
+
+
+COMPOSE = ["/usr/bin/docker", "compose"]
+VERIFIER = "/usr/local/sbin/verify-frigate-media"
+SERVICES = ("nest-relay", "nest-transcoder", "frigate", "go2rtc-kiosk-proxy")
+POLL_SECONDS = 15
+RECOVERY_COOLDOWN_SECONDS = 120
+
+
+def run(arguments, *, capture=False, timeout=300):
+    return subprocess.run(
+        arguments, check=True, text=True, timeout=timeout,
+        stdout=subprocess.PIPE if capture else None,
+    )
+
+
+def verify_media():
+    run([VERIFIER], timeout=10)
+
+
+def container_states():
+    output = run(
+        COMPOSE + ["ps", "--all", "--orphans=false", "--format", "json"],
+        capture=True, timeout=30,
+    ).stdout.strip()
+    # Compose releases have used both JSON arrays and JSON Lines.
+    if not output:
+        return {}
+    rows = json.loads(output) if output.startswith("[") else [
+        json.loads(line) for line in output.splitlines()
+    ]
+    return {row["Service"]: row for row in rows}
+
+
+def recover(states, last_recovery, *, now, stopped=None):
+    for service in SERVICES:
+        if stopped is not None and stopped.is_set():
+            return
+        state = states.get(service, {})
+        status = state.get("State", "missing")
+        health = state.get("Health", "")
+        if status in ("missing", "exited", "dead", "created"):
+            action = ["up", "--detach", "--no-deps", service]
+        elif status == "running" and health == "unhealthy":
+            action = ["restart", "--no-deps", service]
+        else:
+            # Docker's healthcheck start period and retries handle startup.
+            # Paused containers are intentionally left for the administrator.
+            continue
+        if now - last_recovery.get(service, float("-inf")) < RECOVERY_COOLDOWN_SECONDS:
+            continue
+        verify_media()
+        if stopped is not None and stopped.is_set():
+            return
+        print(f"Recovering {service}: state={status}, health={health or 'none'}", flush=True)
+        run(COMPOSE + action)
+        last_recovery[service] = time.monotonic()
+
+
+def main():
+    stopped = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stopped.set())
+    last_recovery = {}
+    try:
+        verify_media()
+        run(COMPOSE + ["up", "--detach", "--remove-orphans"])
+        print("Frigate supervisor running; checking containers and recording disk every 15s", flush=True)
+        while not stopped.is_set():
+            verify_media()
+            states = container_states()
+            if stopped.is_set():
+                break
+            recover(states, last_recovery, now=time.monotonic(), stopped=stopped)
+            stopped.wait(POLL_SECONDS)
+    finally:
+        # A bad/missing/read-only mount or a stopped supervisor must not leave
+        # unsupervised recording containers running. Docker's restart policies
+        # remain disabled so only this guarded service starts the stack.
+        print("Stopping the guarded Frigate stack", flush=True)
+        try:
+            run(COMPOSE + ["down"], timeout=90)
+        except (subprocess.SubprocessError, OSError) as exc:
+            print(f"Could not stop camera stack: {exc}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

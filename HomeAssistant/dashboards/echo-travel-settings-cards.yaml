@@ -1,0 +1,53 @@
+- type: markdown
+  title: Travel destinations
+  content: >-
+    Set a short name and an address, postcode or Home Assistant zone entity
+    for each destination. Leave the address empty to disable that route.
+    Driving times use the **Starting point** below (blank uses Home), refresh every five minutes and include
+    traffic. Arrival times assume you leave now. Enabling travel shares your
+    precise starting and destination coordinates with TomTom online.
+
+    For an exact starting point, paste `latitude, longitude` from a map pin,
+    or enter a zone entity such as `zone.home`. This setting is shared by both
+    journeys. It does not change Home Assistant's Home zone or track your phone.
+
+    Address/postcode lookup uses © OpenStreetMap contributors
+    ([Nominatim](https://www.openstreetmap.org/copyright)). Only the destination
+    text is sent there, never your Home location. Results are saved and reused;
+    this is not an autocomplete search. Use non-confidential destinations only.
+    Existing zones (for example `zone.work`) or `latitude, longitude` bypass
+    address lookup entirely.
+
+    The car icon compares TomTom's live travel time with its no-traffic estimate
+    for the same route: green for little added delay, amber for at least 5 minutes
+    and 20%, red for at least 10 minutes and 35%. Grey means no reliable comparison.
+    One central refresh serves every display; adding Shows does not multiply
+    the routing requests. Routing data © TomTom.
+- type: entities
+  title: Location sharing
+  show_header_toggle: false
+  entities:
+    - entity: input_boolean.echo_travel_enabled
+      name: Enable travel estimates
+- type: entities
+  title: Starting point
+  show_header_toggle: false
+  entities:
+    - entity: input_text.echo_travel_origin
+      name: Coordinates or zone · blank uses Home
+- type: entities
+  title: Destination 1
+  show_header_toggle: false
+  entities:
+    - entity: input_text.echo_travel_1_name
+      name: Name
+    - entity: input_text.echo_travel_1_address
+      name: Address or postcode
+- type: entities
+  title: Destination 2
+  show_header_toggle: false
+  entities:
+    - entity: input_text.echo_travel_2_name
+      name: Name
+    - entity: input_text.echo_travel_2_address
+      name: Address or postcode

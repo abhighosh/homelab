@@ -1,4 +1,9 @@
 # Environment files and local secrets
+# Komodo agent identities and disposable working copies
+**/.komodo/
+UbuntuNAS/Komodo/keys/
+**/__pycache__/
+/VoiceAssistant/data/
 .env
 .env.*
 !.env.example
@@ -18,6 +23,8 @@ Ntfy/data/
 Ntfy/bootstrap/
 OpenWebUI/data/
 HomeAssistant/config/
+HomeAssistant/upgrade-backups/
+/MusicAssistant/backups/
 ESPresense/data/
 ESPresense/display/config/.esphome/
 ESPresense/display/config/.device-builder-peer-link-key.bin
@@ -32,11 +39,14 @@ UbuntuDesktop/Frigate/secrets/
 /Frigate/
 Mosquitto/data/
 Mosquitto/secrets/
+Zigbee2MQTT/data/
 /RomM/data/
 /RomM/secrets/
+/RomM/backups/
 /romstransfer/
 
 # Logs, databases, backups, and certificates
+/Maintenance/backups/
 **/logs/
 *.log
 *.db
@@ -44,6 +54,7 @@ Mosquitto/secrets/
 *.sqlite3
 *.bak
 *.backup
+*.orig
 *.pem
 *.key
 *.crt
@@ -54,3 +65,4 @@ Mosquitto/secrets/
 Thumbs.db
 *.swp
 *~
+/.codex/ubuntu-desktop-prod-ssh-config

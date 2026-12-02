@@ -1,0 +1,120 @@
+# Wake-on-LAN control for the gaming/development desktop. Home Assistant runs
+# with host networking on the always-on Pi, so it can both reach the desktop
+# directly and emit the LAN broadcast while remote clients remain on Tailscale.
+wake_on_lan:
+
+input_text:
+  ubuntu_desktop_power_status:
+    name: Ubuntu Desktop power request
+    max: 100
+    initial: ""
+
+template:
+  - sensor:
+      - name: Ubuntu Desktop status
+        unique_id: ubuntu_desktop_power_status
+        state: >-
+          {% set message = states('input_text.ubuntu_desktop_power_status') %}
+          {% if is_state('script.ubuntu_desktop_power', 'on') %}
+            {{ message if message in ['Waking…', 'Sleeping…'] else 'Working…' }}
+          {% elif (message == 'Wake failed' and not is_state('switch.ubuntu_desktop', 'on')) or
+                  (message == 'Sleep failed' and not is_state('switch.ubuntu_desktop', 'off')) %}
+            {{ message }}
+          {% elif is_state('switch.ubuntu_desktop', 'on') %}
+            Awake
+          {% elif is_state('switch.ubuntu_desktop', 'off') %}
+            Asleep / offline
+          {% else %}
+            Unavailable
+          {% endif %}
+        icon: >-
+          {% if is_state('script.ubuntu_desktop_power', 'on') %}
+            mdi:loading
+          {% elif (is_state('input_text.ubuntu_desktop_power_status', 'Wake failed') and not is_state('switch.ubuntu_desktop', 'on')) or
+                  (is_state('input_text.ubuntu_desktop_power_status', 'Sleep failed') and not is_state('switch.ubuntu_desktop', 'off')) %}
+            mdi:alert-circle-outline
+          {% else %}
+            mdi:desktop-tower-monitor
+          {% endif %}
+
+script:
+  ubuntu_desktop_power:
+    alias: Ubuntu Desktop · Wake or sleep
+    description: Serialised power request with reachability confirmation and a bounded wait.
+    mode: single
+    max_exceeded: silent
+    fields:
+      operation:
+        required: true
+        selector:
+          select:
+            options: [wake, sleep]
+    sequence:
+      - condition: template
+        value_template: "{{ operation in ['wake', 'sleep'] }}"
+      - variables:
+          desired: "{{ 'on' if operation == 'wake' else 'off' }}"
+          deadline: "{{ as_timestamp(now()) + 90 }}"
+      - action: input_text.set_value
+        target: {entity_id: input_text.ubuntu_desktop_power_status}
+        data:
+          value: "{{ 'Waking…' if operation == 'wake' else 'Sleeping…' }}"
+      - if:
+          - condition: template
+            value_template: "{{ states('switch.ubuntu_desktop') != desired }}"
+        then:
+          - action: "{{ 'switch.turn_on' if operation == 'wake' else 'switch.turn_off' }}"
+            target: {entity_id: switch.ubuntu_desktop}
+            continue_on_error: true
+          - repeat:
+              while:
+                - condition: template
+                  value_template: >-
+                    {{ states('switch.ubuntu_desktop') != desired and
+                       as_timestamp(now()) < deadline | float }}
+              sequence:
+                - delay: {seconds: 2}
+                - action: homeassistant.update_entity
+                  target: {entity_id: switch.ubuntu_desktop}
+                  continue_on_error: true
+      - action: input_text.set_value
+        target: {entity_id: input_text.ubuntu_desktop_power_status}
+        data:
+          value: >-
+            {{ '' if states('switch.ubuntu_desktop') == desired
+               else ('Wake failed' if operation == 'wake' else 'Sleep failed') }}
+      - if:
+          - condition: template
+            value_template: "{{ states('switch.ubuntu_desktop') != desired }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Ubuntu Desktop
+              message: >-
+                {{ 'Wake' if operation == 'wake' else 'Sleep' }} was requested,
+                but the expected network state was not confirmed. Check the PC
+                before trying again. No conflicting power request was sent.
+              notification_id: ubuntu_desktop_power_failure
+        else:
+          - action: persistent_notification.dismiss
+            data: {notification_id: ubuntu_desktop_power_failure}
+
+switch:
+  - platform: wake_on_lan
+    name: Ubuntu Desktop
+    mac: "C8:7F:54:68:05:15"
+    host: 192.168.0.180
+    broadcast_address: 192.168.0.255
+    broadcast_port: 9
+    turn_off:
+      action: shell_command.ubuntu_desktop_suspend
+
+shell_command:
+  ubuntu_desktop_suspend: >-
+    ssh -T
+    -i /config/ssh/ubuntu-desktop-suspend
+    -o BatchMode=yes
+    -o ConnectTimeout=8
+    -o StrictHostKeyChecking=yes
+    -o UserKnownHostsFile=/config/ssh/known_hosts
+    abhi@192.168.0.180 suspend

@@ -39,7 +39,8 @@ source_dir="$build_dir/extest-$EXTEST_COMMIT"
 
 (
     cd "$source_dir"
-    CARGO_HOME="$build_dir/cargo-home" cargo build --release --locked
+    CARGO_HOME="$build_dir/cargo-home" cargo build --release --locked --target i686-unknown-linux-gnu
+    CARGO_HOME="$build_dir/cargo-home" cargo build --release --locked --target x86_64-unknown-linux-gnu
 )
 
 library="$source_dir/target/i686-unknown-linux-gnu/release/libextest.so"
@@ -48,6 +49,9 @@ file "$library" | grep -q 'ELF 32-bit'
 
 install -d -m 755 /usr/local/lib/extest
 install -m 644 "$library" /usr/local/lib/extest/libextest.so
+library64="$source_dir/target/x86_64-unknown-linux-gnu/release/libextest.so"
+file "$library64" | grep -q 'ELF 64-bit'
+install -m 644 "$library64" /usr/local/lib/extest/libextest64.so
 
 install -d -m 755 /usr/local/share/doc/extest
 install -m 644 "$source_dir/README.md" /usr/local/share/doc/extest/README.md

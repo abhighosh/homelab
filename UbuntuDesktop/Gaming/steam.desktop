@@ -2,7 +2,7 @@
 Type=Application
 Name=Steam Big Picture
 Comment=Console interface
-Exec=/usr/local/bin/steam-extest -gamepadui
+Exec=/usr/local/bin/steam-extest -gamepadui -pipewire
 TryExec=/usr/local/bin/steam-extest
 Terminal=false
 OnlyShowIn=GNOME;

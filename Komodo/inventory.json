@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "policy": "Observe existing Compose projects; no automatic updates or redeployments. Use deployed host files, not old desktop/Git paths.",
+  "stacks": [
+    {"name":"adguardhome","server":"Local","project":"adguardhome","directory":"/home/abhi/Docker/AdguardHome","files":["docker-compose.yml"]},
+    {"name":"homepage","server":"Local","project":"homepage","directory":"/home/abhi/Docker/Homepage","files":["docker-compose.yml"]},
+    {"name":"komodo","server":"Local","project":"komodo","directory":"/home/abhi/Docker/Komodo/komodo","files":["mongo.compose.yaml"],"env_file":"compose.env"},
+    {"name":"nginxproxymanager","server":"Local","project":"nginxproxymanager","directory":"/home/abhi/Docker/NginxProxyManager","files":["docker-compose.yml"]},
+    {"name":"omada","server":"Local","project":"omada","directory":"/home/abhi/Docker/Omada","files":["docker-compose.yml"]},
+    {"name":"uptimekuma","server":"Local","project":"uptimekuma","directory":"/home/abhi/Docker/UptimeKuma","files":["compose.yaml"]},
+    {"name":"openwebui","server":"Local","project":"openwebui","directory":"/home/abhi/Docker/OpenWebUI","files":["compose.yaml"]},
+    {"name":"ntfy","server":"Local","project":"ntfy","directory":"/home/abhi/Docker/Ntfy","files":["compose.yaml"]},
+    {"name":"homeassistant","server":"Local","project":"homeassistant","directory":"/home/abhi/Docker/HomeAssistant","files":["compose.yaml"]},
+    {"name":"mosquitto","server":"Local","project":"mosquitto","directory":"/home/abhi/Docker/Mosquitto","files":["compose.yaml"]},
+    {"name":"zigbee2mqtt","server":"Local","project":"zigbee2mqtt","directory":"/home/abhi/Docker/Zigbee2MQTT","files":["compose.yaml"]},
+    {"name":"voiceassistant","server":"Local","project":"voiceassistant","directory":"/home/abhi/Docker/VoiceAssistant","files":["compose.yaml"],"env_file":".env","profiles":["recognition"]},
+    {"name":"frigate","server":"ubuntu-nas","project":"frigate","directory":"/home/abhi/Docker/UbuntuNAS/Frigate","files":["compose.yaml"],"owner":"frigate-stack.service","monitor_only":true},
+    {"name":"scrypted","server":"ubuntu-nas","project":"scrypted","directory":"/home/abhi/Docker/UbuntuNAS/Scrypted","files":["compose.yaml"]},
+    {"name":"romm","server":"ubuntu-nas","project":"romm","directory":"/home/abhi/Docker/UbuntuNAS/RomM","files":["compose.yaml"]},
+    {"name":"glances","server":"ubuntu-nas","project":"glances","directory":"/home/abhi/Docker/UbuntuNAS/Glances","files":["compose.yaml"]},
+    {"name":"musicassistant","server":"ubuntu-nas","project":"musicassistant","directory":"/home/abhi/Docker/UbuntuNAS/MusicAssistant","files":["compose.yaml"],"local_build":true,"poll_for_updates":false},
+    {"name":"epaperartwork","server":"ubuntu-nas","project":"epaperartwork","directory":"/home/abhi/Docker/EpaperArtwork","files":["compose.yaml"],"local_build":true,"poll_for_updates":false},
+    {"name":"nas-komodo","server":"ubuntu-nas","project":"komodo","directory":"/home/abhi/Docker/UbuntuNAS/Komodo","files":["compose.yaml"]}
+  ],
+  "host_services": [
+    {"server":"ubuntu-nas","unit":"syncthing@abhi.service","note":"Native service, not a missing Docker container; source repository /srv/emulation on SSD."},
+    {"server":"ubuntu-nas","unit":"frigate-stack.service","note":"Owns safe startup, shutdown and recovery for all four camera containers; preserve HDD mount verification."},
+    {"server":"Local","unit":"pi-settings-backup.timer","note":"Weekly consistent local Pi snapshot; stops Docker temporarily."}
+  ]
+}

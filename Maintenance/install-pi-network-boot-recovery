@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Apply on the Pi. Deliberately does not restart Docker, Tailscale or the host.
+set -euo pipefail
+if [[ ${EUID} -ne 0 ]]; then
+  echo 'Please run this installer with sudo.' >&2
+  exit 1
+fi
+readonly SOURCE=/home/abhi/Docker/Maintenance
+python3 -m unittest discover -s "$SOURCE" -p test_pi_network_boot_recovery.py
+python3 -c 'import pathlib,sys; compile(pathlib.Path(sys.argv[1]).read_text(), sys.argv[1], "exec")' \
+  "$SOURCE/pi-network-boot-recovery.py"
+/usr/bin/tailscale wait --timeout=10s
+/usr/bin/docker info --format '{{.ServerVersion}}' >/dev/null
+# Fail rather than replace a different administrator's drop-in.
+readonly DROPIN=/etc/systemd/system/docker.service.d/pi-network-boot.conf
+if [[ -e "$DROPIN" ]] && ! cmp -s "$SOURCE/pi-network-boot.conf" "$DROPIN"; then
+  echo 'Existing boot drop-in differs; review before replacing it.' >&2
+  exit 1
+fi
+install -d -m 0755 /etc/systemd/system/docker.service.d
+install -m 0644 "$SOURCE/pi-network-boot.conf" "$DROPIN"
+install -m 0755 "$SOURCE/pi-network-boot-recovery.py" /usr/local/sbin/pi-network-boot-recovery
+install -m 0644 "$SOURCE/pi-network-boot-recovery.service" /etc/systemd/system/pi-network-boot-recovery.service
+install -m 0644 "$SOURCE/pi-network-boot-recovery.timer" /etc/systemd/system/pi-network-boot-recovery.timer
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/pi-network-boot-recovery.service \
+  /etc/systemd/system/pi-network-boot-recovery.timer
+systemctl enable --now pi-network-boot-recovery.timer
+systemctl start pi-network-boot-recovery.service
+echo 'Installed. Docker/Tailscale were not restarted. Boot recovery result:'
+journalctl -u pi-network-boot-recovery.service -n 8 --no-pager

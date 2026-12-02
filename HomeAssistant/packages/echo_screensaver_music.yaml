@@ -1,0 +1,22 @@
+# Native Kiosk entity widget: blank when not playing, no polling or playback calls.
+template:
+  - sensor:
+      - name: Echo show 1 screensaver music
+        unique_id: echo_show_1_screensaver_music
+        icon: mdi:music-note
+        state: >-
+          {% set player = 'media_player.echo_show_1' if
+            is_state('input_boolean.echo_show_1_guest_mode', 'on') else
+            {'Kitchen': 'media_player.kitchen', 'Snug': 'media_player.snug',
+             'Master Bedroom - Echo Show': 'media_player.echo_show_1',
+             'Study - Echo Show': 'media_player.echo_show_2', 'Kitchen - Echo Show': 'media_player.echo_show_3', 'Ground Floor Hall - Echo Show': 'media_player.echo_show_4', 'Guest Double Bedroom - Echo Show': 'media_player.echo_show_5', 'Second Floor Green Bedroom - Echo Show': 'media_player.echo_show_6', 'Kitchen - Echo Show 8': 'media_player.echo_show_7',
+             'Spotify': 'media_player.spotify_agonline'}.get(
+                states('input_select.echo_show_1_owner_media_player'), '') %}
+          {% set title = state_attr(player, 'media_title') or '' %}
+          {% set artist = state_attr(player, 'media_artist') or '' %}
+          {{ ((title ~ (' — ' ~ artist if artist else ''))[:255])
+              if is_state(player, 'playing') and title else '' }}
+
+recorder:
+  exclude:
+    entities: [sensor.echo_show_1_screensaver_music]

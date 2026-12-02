@@ -1,0 +1,113 @@
+# Native Hive hot-water boost controls for the Echo climate dashboard. Hive
+# owns the countdown and restores the previous mode when the boost expires or
+# is cancelled; Home Assistant does not maintain a competing local timer.
+input_select:
+  hot_water_boost_duration:
+    name: Boost duration
+    icon: mdi:timer-cog-outline
+    options:
+      - 15 minutes
+      - 30 minutes
+      - 45 minutes
+      - 1 hour
+      - 90 minutes
+      - 2 hours
+      - 3 hours
+    initial: 30 minutes
+
+input_number:
+  heating_boost_temperature:
+    name: Heating boost temperature
+    icon: mdi:thermometer-chevron-up
+    min: 7
+    max: 35
+    step: 0.5
+    initial: 21
+    unit_of_measurement: °C
+    mode: box
+
+script:
+  heating_boost_start:
+    alias: Start heating boost
+    description: Start a Hive-managed heating boost for the selected duration and temperature.
+    icon: mdi:radiator
+    mode: single
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ states('climate.thermostat_2') not in
+             ['unknown', 'unavailable'] }}
+      - action: hive.boost_heating_on
+        target:
+          entity_id: climate.thermostat_2
+        data:
+          temperature: >-
+            {{ states('input_number.heating_boost_temperature') | float(21) }}
+          time_period: >-
+            {% set durations = {
+              '15 minutes': '00:15:00',
+              '30 minutes': '00:30:00',
+              '45 minutes': '00:45:00',
+              '1 hour': '01:00:00',
+              '90 minutes': '01:30:00',
+              '2 hours': '02:00:00',
+              '3 hours': '03:00:00'
+            } %}
+            {{ durations.get(states('input_select.hot_water_boost_duration'),
+                             '00:30:00') }}
+
+  heating_boost_stop:
+    alias: Stop heating boost
+    description: Cancel the active Hive heating boost and restore its previous mode.
+    icon: mdi:radiator-off
+    mode: single
+    sequence:
+      - condition: state
+        entity_id: binary_sensor.thermostat_2_boost
+        state: "on"
+      - action: hive.boost_heating_off
+        data:
+          entity_id: climate.thermostat_2
+
+  hot_water_boost_start:
+    alias: Start hot water boost
+    description: Start a Hive-managed hot-water boost for the selected duration.
+    icon: mdi:water-boiler-auto
+    mode: single
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ states('water_heater.thermostat_2') not in
+             ['unknown', 'unavailable'] }}
+      - action: hive.boost_hot_water
+        data:
+          entity_id: water_heater.thermostat_2
+          on_off: "on"
+          time_period: >-
+            {% set durations = {
+              '15 minutes': '00:15:00',
+              '30 minutes': '00:30:00',
+              '45 minutes': '00:45:00',
+              '1 hour': '01:00:00',
+              '90 minutes': '01:30:00',
+              '2 hours': '02:00:00',
+              '3 hours': '03:00:00'
+            } %}
+            {{ durations.get(states('input_select.hot_water_boost_duration'),
+                             '00:30:00') }}
+
+  hot_water_boost_stop:
+    alias: Stop hot water boost
+    description: Cancel the active Hive boost and restore its previous mode.
+    icon: mdi:water-boiler-off
+    mode: single
+    sequence:
+      - condition: state
+        entity_id: binary_sensor.thermostat_2_hotwater_boost
+        state: "on"
+      - action: hive.boost_hot_water
+        data:
+          entity_id: water_heater.thermostat_2
+          on_off: "off"
+          # Required by the integration schema but ignored when turning off.
+          time_period: "00:15:00"

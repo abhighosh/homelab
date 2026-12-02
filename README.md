@@ -1,14 +1,18 @@
 # Homelab infrastructure
 
 Compose definitions, non-secret service configuration, and reproducible host
-tooling for the Pi and `ubuntu-desktop`.
+tooling for the Pi, `ubuntu-nas`, and the on-demand `ubuntu-desktop`.
+
+The Pi owns core networking and home control. The NAS owns always-on camera,
+media and emulator-library workloads. The desktop is a gaming/development client
+and may sleep without disrupting household services.
 
 ## Services
 
 - AdGuard Home
 - Homepage
-- Glances on ubuntu-desktop
-- Frigate on ubuntu-desktop
+- Glances on the Pi and NAS
+- Frigate, Nest stream repair and Scrypted on the NAS
 - Home Assistant
 - ESPresense BLE room-presence pilot and optional Companion configuration
 - Komodo with MongoDB and Periphery
@@ -17,7 +21,9 @@ tooling for the Pi and `ubuntu-desktop`.
 - ntfy
 - Omada Controller
 - OpenWebUI on the Pi (without a local Ollama backend)
-- RomM
+- RomM and the authoritative Syncthing repository on the NAS SSD
+- Music Assistant and e1001 artwork on the NAS
+- Local voice recognition/synthesis on the Pi
 - Uptime Kuma
 
 Each service is kept in its own directory. Run Compose commands from that directory so relative bind mounts resolve correctly.
@@ -26,9 +32,10 @@ Each service is kept in its own directory. Run Compose commands from that direct
 
 - `UbuntuDesktop/Gaming` contains the declarative Steam autostart setup for the
   restricted TV gaming account.
-- `UbuntuDesktop/Frigate` contains the Git-backed NVR definition. Its database,
-  model cache, credentials and recordings remain outside the repository on
-  stable host paths.
+- `UbuntuNAS/Frigate` contains the current NVR definition and disk-guarded
+  systemd supervisor. Its database, model cache, credentials and recordings
+  remain outside the repository on stable host paths. `UbuntuDesktop/Frigate`
+  is historical, not the production deployment target.
 - `EmuDeckSync` documents and rebuilds the LAN-only Syncthing integration
   between the Steam Deck and Ubuntu EmuDeck installations. Its scripts are
   recovery and maintenance tools; the live synchronization does not depend on
@@ -38,7 +45,8 @@ Services with configurable local time use the `Europe/London` IANA time zone so
 scheduled tasks and timestamps consistently follow the host, including daylight
 saving transitions.
 
-Each Compose service has a health check. Komodo additionally gates Core startup
+Most services have Docker health checks, although these vary from process checks
+to functional probes; they are not proof of end-to-end health. Komodo gates Core startup
 on a healthy MongoDB and Periphery startup on a healthy Core, so dependency
 startup is based on readiness rather than container creation order.
 
@@ -58,12 +66,16 @@ service user. That user has only `Read` base permission on Server and Stack
 resources; revoke and replace the key if the Homepage host is compromised.
 The Uptime Kuma widget reads the internal `homepage` status page, which contains
 the active homelab monitors and is not linked from the public dashboard.
-The stable infrastructure on `ubuntu-desktop` is defined under
-`UbuntuDesktop/`. Komodo deploys these as Git-backed stacks from this repository;
-runtime data and Glances credentials remain ignored on the remote host. The
-Homepage header reads host metrics from Glances 4 over its Tailscale-only,
-authenticated API. SprintSlide remains in its application repository and is not
-part of these infrastructure stacks.
+Current NAS definitions are under `UbuntuNAS/`; live Compose paths and project
+names are inventoried in `Komodo/inventory.json`. The 19 October reconciliation
+replaced stale desktop deployment metadata: all 18 infrastructure projects and
+27 running containers on the Pi/NAS are now covered. Do not deploy the historical
+`UbuntuDesktop/` infrastructure definitions. See
+`Komodo/AUDIT-2026-10-19.md` for observed health and outstanding actions.
+Runtime data and credentials remain outside Git. The Homepage header reads
+authenticated NAS metrics from Glances over Tailscale (the service also accepts
+authenticated LAN connections). Development applications remain in their own
+repositories and are not always-on infrastructure dependencies.
 
 ```sh
 cd UptimeKuma
@@ -133,13 +145,12 @@ The ntfy Git-backed Komodo stack keeps its runtime database at
 repository checkout. Override `NTFY_DATA_PATH` in the Stack environment if the
 host path changes.
 
-The same server is published on `${NTFY_LAN_IP:-192.168.0.220}:2586` for the
-LAN-only Echo Show. Authentication remains deny-by-default, and each producer
-or consumer has access only to its own topic. Home Assistant publishes camera
-alerts with a topic-limited account; the Echo subscribes with a read-only account.
-The normal HTTPS endpoint remains the preferred route for Tailscale and iOS
-clients. Camera snapshots are external Frigate notification URLs rather than
-ntfy uploads, so attachment storage stays disabled.
+The same server is also published on `${NTFY_LAN_IP:-192.168.0.220}:2586` for
+trusted LAN clients. Echo camera alerts now use Kiosk Satellite's native
+notification/camera controls, not the former ntfy-to-Echo pipeline. ntfy remains
+in use for other homelab notifications. Normal HTTPS is preferred for Tailscale
+and iOS clients. Topic access is controlled by runtime configuration; never
+assume every topic has the same sensitivity or authorization policy.
 
 Home Assistant follows the same pattern: its Git-backed Compose definition is
 tracked under `HomeAssistant/`, while runtime configuration is kept at
@@ -158,25 +169,30 @@ while its password database, client credentials and persistence data remain
 ignored under `/home/abhi/Docker/Mosquitto/`. Run
 `Mosquitto/bootstrap-secrets.sh` on the Pi before its first deployment.
 
-RomM runs on `ubuntu-desktop` and mounts its authoritative SSD2 EmuDeck ROM
-library read-only, so catalogue access cannot modify the libraries used by the
-gaming PC, Steam Deck, or TrimUI Brick. Its Git-backed definition is under
-`UbuntuDesktop/RomM/`; database, metadata, and secrets remain ignored below
-`/home/abhi/Docker/RomM/` on that host.
+RomM runs on `ubuntu-nas` and mounts `/srv/emulation/roms` read-only, so catalogue
+access cannot modify the authoritative library. Its definition is under
+`UbuntuNAS/RomM/`; database, metadata, and secrets remain ignored below
+`/home/abhi/Docker/RomM/` on the NAS. Syncthing runs natively as
+`syncthing@abhi.service`, with ROMs and emulator content on the NAS SSD. Saves
+remain bidirectional; consumer ROM libraries are receive-only where configured.
 
 Before committing, use `git status --short --ignored` to confirm that no sensitive or generated files are being added.
 
 ## Image update policy
 
-Komodo is the update control plane for infrastructure on both `Local` and
-`ubuntu-desktop`. Stable infrastructure stacks poll for changed image digests,
-but automatic updates are disabled. Review upstream release notes and use a
-deliberate Stack deploy/redeploy to apply an approved update.
+Komodo should track all Pi (`Local`) and NAS Compose projects using their actual
+deployed host files and project names. Automatic updates remain disabled. Review
+upstream release notes before an approved update. Locally built Music Assistant,
+artwork and transcoder images require source/build review rather than generic
+registry replacement. Frigate remains under its disk-safety supervisor: Komodo
+observation must not bypass that startup guard.
 
 The scheduled `Global Auto Update` procedure is disabled. SprintSlide is an
 active development stack and is excluded from infrastructure update polling.
-Scrypted no longer uses Watchtower; its updates are reviewed and deployed from
-Komodo like the other infrastructure stacks.
+Scrypted no longer uses Watchtower. Its web-server health and motion processing
+are separate checks; see `UbuntuNAS/Scrypted/README.md` for targeted analysis
+recovery. Its updates should be reviewed deliberately, not applied to cure every
+motion or HomeKit fault.
 
 Prefer exact image versions where upstream provides immutable release tags,
 and documented major/minor or hardware-flavor tracks where a rolling channel is
@@ -184,15 +200,26 @@ required. Updating an exact tag is a source-controlled configuration change.
 
 ## Pi settings backup
 
+The 8 November space/recovery repair is documented in
+[`Maintenance/PI_BACKUP.md`](Maintenance/PI_BACKUP.md), including the sudo
+installer and verification procedure. It adds pre-copy space-aware retention,
+failed-copy cleanup, swap exclusion and explicit container recovery.
+The installed revision stages data on the SSD with per-application pauses.
+
 `pi-settings-backup.timer` creates a filesystem snapshot on the SD card mounted
 at `/mnt/pi-backup` every Sunday at 03:30, with up to 30 minutes of randomized
-delay. The two newest successful snapshots are retained. Docker is stopped
-while files are copied so service databases and volumes are consistent, then
-started again even if the backup fails.
+delay. The two newest successful snapshots are retained. Each stateful
+application group briefly pauses for a final checksummed SSD copy, then
+restarts before the SD transfer/sync. Docker stays running. Recovery restarts
+the originally running group even if its copy fails.
 
 Snapshots include the root filesystem and `/boot/firmware`, while excluding
-runtime virtual filesystems, caches, logs, and reproducible container image
-layers. Later snapshots hard-link unchanged files to reduce SD usage.
+runtime virtual filesystems, selected caches/logs, and reproducible Docker
+engine/image state. Reviewed named-volume data is captured separately. Voice
+model/training caches are reproducible and copied online without a pause.
+Later snapshots hard-link unchanged files to reduce SD usage. The private SSD
+seed lives under `/var/lib/pi-settings-backup/staging` and is excluded from
+its own backup.
 
 Check the schedule and latest result with:
 
@@ -207,3 +234,38 @@ Snapshot contents are ordinary files under `/mnt/pi-backup/snapshots/`; restore
 individual settings with `rsync -aAXH --numeric-ids` while the affected service
 is stopped. A full-system restore should be performed from rescue media onto a
 fresh filesystem, followed by restoring the separate `boot-firmware` directory.
+
+## Container update review — 1 November 2026
+
+The read-only [container audit](Komodo/container-update-audit-2026-11-01.json)
+covers all 37 discovered containers: 16 Pi, 11 NAS and 10 desktop development
+containers. Eight configured tags have newer registry indexes. Pinned services
+also have newer upstream releases; unchanged pinned tags do not mean current
+applications. No containers were upgraded. Local HA/Hive, MA/radio, Nest
+transcoder, artwork and development builds need their own base/patch review.
+Prioritise backed-up maintenance windows, not unattended blanket redeployment:
+especially databases, Home Assistant, NPM, camera components and MA.
+
+### Per-device container display on Homepage (investigated, not deployed)
+
+Use Homepage's existing native **Custom API dynamic-list** widget to call the
+existing Komodo `/read` API (`ListDockerContainers`, one named server per card).
+The installed Homepage v1.13.1 supports this, and the Pi/NAS API calls already
+return container names, states and stats. A Devices section with Pi, NAS and
+Desktop cards can show a compact status/count and a bounded container list,
+linking to Komodo for the full inventory. Present an offline/sleeping desktop
+as such rather than unhealthy; do not enable wake/polling as a side effect.
+
+This reuses the existing file-backed Homepage Komodo credentials and avoids a
+new monitor, Docker socket mounts or exposed remote Docker APIs. Verify a
+dedicated read-only API key before deployment. The stock Komodo summary widget
+is fleet-wide rather than per-host. The alternative native Glances
+`metric: containers` is limited to five containers and the current Glances
+instances do not have Docker access; enabling it would require extra socket-
+proxy permissions/network access, so the Komodo route is preferable here.
+
+References: [Custom API widget](https://gethomepage.dev/widgets/services/customapi/),
+[Glances containers metric](https://gethomepage.dev/widgets/services/glances/),
+[Komodo summary widget](https://gethomepage.dev/widgets/services/komodo/).
+The [Authentik assessment](UbuntuNAS/README.md#authentik-assessment--1-november-2026-not-deployed)
+records a staged SSO proposal; no proxy/authentication changes have been made.

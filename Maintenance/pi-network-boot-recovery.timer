@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry Pi network services until this boot has recovered
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+Unit=pi-network-boot-recovery.service
+
+[Install]
+WantedBy=timers.target

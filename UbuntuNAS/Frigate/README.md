@@ -1,5 +1,18 @@
 # Frigate on ubuntu-nas
 
+## Browser live-view allowlist — 3 November 2026
+
+go2rtc's API allowlist must include `/api/ws` alongside `/api/streams` and
+`/api/webrtc`. Without it, authenticated Frigate browser live-view WebSocket
+requests return 404 while snapshots, recording and other viewing paths work.
+Keep configuration/debug APIs blocked. The separate authenticated Kiosk proxy
+continues exposing only its existing discovery and WebRTC routes.
+
+Deployed the narrow allowlist change and restarted only go2rtc through its native
+supervisor. All six live-view WebSocket handshakes returned 101 through the public
+Frigate hostname; unauthenticated requests returned 401 and `/api/config` remained
+404. Backup: NAS `Maintenance/backups/frigate-live-ws-20261103/config.yml`.
+
 Git-backed Frigate configuration for continuous recording from five Tapo C225
 cameras and the Nest stream supplied by Starling Home Hub.
 
@@ -38,11 +51,18 @@ cameras and the Nest stream supplied by Starling Home Hub.
   object inference through OpenVINO. Detection and motion processing run at
   640x360 and 5 FPS on all six cameras. People, cats and dogs are tracked on
   every camera; cars are additionally tracked in the garage.
-- Frigate receives only `CAP_PERFMON`, allowing its Intel telemetry helper to
-  report iGPU activity without privileged mode. Compose exposes only the N150
-  render node rather than running either service in privileged mode.
+- Frigate 0.18 reads Intel utilization from per-client DRM counters on the
+  NAS kernel (6.5 or newer); it needs neither `CAP_PERFMON` nor privileged mode.
+  Compose exposes only the N150 render node.
 - Recordings are retained continuously for 30 days.
-- Event snapshots and Birdseye remain disabled. Recordings and go2rtc live
+- Nest recording copies the repaired H.264/AAC stream without another audio
+  encode (`preset-record-generic-audio-copy`). Tapo audio still converts from
+  PCMA to AAC for recording compatibility.
+- Person snapshots are retained for one day for the Echo detection stills;
+  other snapshot labels have zero-day retention. Frigate 0.18 always stores clean
+  WebP snapshots; display snapshots are obtained through the JPEG API at 720px
+  high and quality 85. Birdseye remains
+  disabled. Recordings and go2rtc live
   streams retain their original 1920x1080 resolution; the lower resolution is
   used only for motion/object analysis.
 - Port `8971` is the authenticated TLS UI/API. Port `1984` is owned by a Basic-authenticated nginx sidecar
@@ -56,6 +76,28 @@ cameras and the Nest stream supplied by Starling Home Hub.
   while waiting for `tailscale0`. RTSP and WebRTC remain LAN-only.
 
 ## Host paths
+
+### Upgrade to 0.18.2 (1 November 2026)
+
+Production was upgraded from 0.17.2 to 0.18.2. The config was validated against
+the new image before deployment: removed `record.sync_recordings` and
+`snapshots.clean_copy`, advanced the schema to `0.18-0`, and removed
+`CAP_PERFMON` from Compose. The separate Nest repair image is unchanged.
+Configuration and SQLite backups (including a final stopped database) are in
+`/home/abhi/Docker/Frigate/backups/pre-0.18.2-20261101` on the NAS. Downgrading
+requires restoring the old config/Compose and database, not only the image tag.
+
+The config intentionally remains read-only and Git-managed. Frigate logs that
+it cannot automatically migrate a read-only config even when the schema is
+already current; future upgrades must continue to migrate/validate it offline.
+Its new graphical config editor cannot persist changes with this deployment.
+
+Post-upgrade checks confirmed all six cameras receiving approximately 5 FPS,
+fresh recordings, OpenVINO GPU inference, authenticated Kiosk stream discovery,
+normal/silent Echo RTSP tracks and the Home Assistant event-snapshot proxy.
+Nest briefly retried until the repair relay published at startup, then recovered.
+The release also emits nginx `go2rtc_stream_proxy` uninitialized-variable
+warnings on successful API requests; no local nginx/auth patch was applied.
 
 Runtime data is deliberately outside Komodo's disposable Git checkout:
 
@@ -134,23 +176,48 @@ python3 -c 'import getpass, urllib.parse; print(urllib.parse.quote(getpass.getpa
 
 ### Boot-safe startup
 
-Frigate is started by `frigate-stack.service`, rather than Docker restart
-policies. The service verifies that `/srv/frigate` is the expected recording
-filesystem and is mounted read-write before starting any containers. This
-prevents recordings being written to the NAS system SSD when the HDD is absent,
-without preventing unrelated SSD-backed services from booting.
+Frigate is started and continuously supervised by `frigate-stack.service`,
+rather than Docker restart policies. All four containers use `restart: "no"`.
+The service verifies that `/srv/frigate` is the expected recording filesystem
+and is mounted read-write before startup, every 15 seconds, and immediately
+before recovering a container. This prevents automatic startup on the NAS
+system SSD when the HDD is absent, without preventing unrelated SSD-backed
+services from booting. If the mount check fails while running, the supervisor
+shuts down the camera stack and systemd retries guarded startup every 15 seconds.
+
+Stopped or missing containers are started individually; containers marked
+`unhealthy` by Docker are restarted individually. Recovery does not restart
+unaffected services and is limited to once per container per 120 seconds to
+avoid a tight restart loop. Containers still in their healthcheck startup period
+are left alone. Healthchecks cover the conditions defined in Compose; they
+are not a guarantee that every camera is producing usable recordings.
+
+Stopping the systemd service shuts down the stack. Manage planned maintenance
+with `systemctl stop frigate-stack`, since manually stopping a container while
+the supervisor is active triggers recovery. The service follows Docker daemon
+stops/restarts and is enabled as a Docker dependency for subsequent starts.
 
 Install the supplied unit and verifier on the NAS:
 
 ```sh
 sudo install -m 0755 systemd/verify-frigate-media /usr/local/sbin/verify-frigate-media
+sudo install -m 0755 systemd/supervise-frigate-stack /usr/local/sbin/supervise-frigate-stack
 sudo install -m 0644 systemd/frigate-stack.service /etc/systemd/system/frigate-stack.service
 sudo systemctl daemon-reload
 sudo systemctl enable frigate-stack.service
+sudo systemctl restart frigate-stack.service
 ```
 
 Do not start the service until the production configuration, secrets and
 runtime database have been copied to the NAS.
+
+Check supervision and recovery with:
+
+```sh
+systemctl status frigate-stack.service
+journalctl -u frigate-stack.service -n 50
+docker compose ps --all
+```
 
 ## Nest repair checks
 

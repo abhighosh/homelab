@@ -1,0 +1,65 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run this script with sudo." >&2
+    exit 1
+fi
+
+target_user=${1:-abhi}
+public_key_file=${2:-}
+
+if [ -z "$public_key_file" ] || [ ! -f "$public_key_file" ]; then
+    echo "Usage: $0 [target-user] PUBLIC_KEY_FILE" >&2
+    exit 2
+fi
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+target_home=$(getent passwd "$target_user" | cut -d: -f6)
+
+if [ -z "$target_home" ]; then
+    echo "Unknown target user: $target_user" >&2
+    exit 2
+fi
+
+public_key=$(sed -n '1p' "$public_key_file")
+case "$public_key" in
+    ssh-ed25519\ *homeassistant-ubuntu-desktop-suspend)
+        ;;
+    *)
+        echo "Unexpected Home Assistant public key." >&2
+        exit 2
+        ;;
+esac
+
+install -m 0755 -o root -g root \
+    "$script_dir/homeassistant-suspend" \
+    /usr/local/sbin/homeassistant-suspend
+install -m 0755 -o root -g root \
+    "$script_dir/homeassistant-suspend-ssh" \
+    /usr/local/sbin/homeassistant-suspend-ssh
+
+sudoers_file=/etc/sudoers.d/homeassistant-suspend
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/homeassistant-suspend\n' \
+    "$target_user" >"$sudoers_file"
+chmod 0440 "$sudoers_file"
+visudo -cf "$sudoers_file" >/dev/null
+
+ssh_dir="$target_home/.ssh"
+authorized_keys="$ssh_dir/authorized_keys"
+install -d -m 0700 -o "$target_user" -g "$target_user" "$ssh_dir"
+touch "$authorized_keys"
+chown "$target_user:$target_user" "$authorized_keys"
+chmod 0600 "$authorized_keys"
+
+temporary_keys=$(mktemp)
+trap 'rm -f "$temporary_keys"' EXIT HUP INT TERM
+grep -v 'homeassistant-ubuntu-desktop-suspend$' "$authorized_keys" \
+    >"$temporary_keys" || true
+printf '%s %s\n' \
+    'restrict,command="/usr/local/sbin/homeassistant-suspend-ssh"' \
+    "$public_key" >>"$temporary_keys"
+install -m 0600 -o "$target_user" -g "$target_user" \
+    "$temporary_keys" "$authorized_keys"
+
+echo "Installed the restricted Home Assistant suspend key for $target_user."

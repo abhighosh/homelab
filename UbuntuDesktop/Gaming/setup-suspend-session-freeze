@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Run this installer as root." >&2
+    exit 1
+fi
+
+if ! grep -q '^UseKernelSuspendNotifiers: 1$' /proc/driver/nvidia/params; then
+    echo "Requires NVIDIA kernel-managed suspend; retain the existing policy." >&2
+    exit 1
+fi
+if ! loginctl list-sessions --no-legend | awk '{print $1}' |
+     while read -r session; do loginctl show-session "$session" -p Type --value; done |
+     grep -x wayland >/dev/null; then
+    echo "No Wayland session found; retain the existing policy." >&2
+    exit 1
+fi
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+target=/etc/systemd/system/systemd-suspend.service.d/zz-console-freeze-sessions.conf
+install -d -m 755 "$(dirname -- "$target")"
+if [[ -f $target ]] && ! cmp -s "$script_dir/zz-console-freeze-sessions.conf" "$target"; then
+    backup_dir=$(mktemp -d /var/tmp/console-suspend-before.XXXXXX)
+    cp -a "$target" "$backup_dir/"
+    echo "Previous override saved in $backup_dir"
+fi
+install -m 644 "$script_dir/zz-console-freeze-sessions.conf" "$target"
+systemctl daemon-reload
+systemctl show systemd-suspend.service -p Environment
+systemctl show systemd-suspend.service -p Environment --value |
+    grep -q 'SYSTEMD_SLEEP_FREEZE_USER_SESSIONS=true'

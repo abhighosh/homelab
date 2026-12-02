@@ -1,0 +1,7 @@
+|
+  @media (min-width: 850px) and (min-height: 600px) and (max-aspect-ratio: 19/10) {
+    .card { --column-size: 8 !important; }
+    .card:nth-child(-n+6) {
+      height: clamp(120px, calc((100dvh - 112px) / 3), 220px) !important;
+    }
+  }

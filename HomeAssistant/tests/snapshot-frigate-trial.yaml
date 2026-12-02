@@ -1,0 +1,52 @@
+# Isolated disposable Frigate instance; never merge into production config.
+mqtt:
+  host: 192.168.0.220
+  user: frigate
+  password: '{FRIGATE_MQTT_PASSWORD}'
+  topic_prefix: frigate/echo_snapshot_trial
+  client_id: echo-snapshot-trial
+auth:
+  enabled: false
+tls:
+  enabled: false
+detectors:
+  trial_cpu:
+    type: cpu
+    num_threads: 1
+ffmpeg:
+  hwaccel_args: []
+go2rtc:
+  webrtc:
+    candidates: ['192.168.0.10:18555']
+  streams:
+    replay: >-
+      exec:/usr/lib/ffmpeg/7.0/bin/ffmpeg -hide_banner -loglevel error
+      -re -stream_loop -1 -i /replay/replay.mp4 -an -vf scale=640:-2
+      -r 10 -c:v libx264 -threads 1 -preset ultrafast -tune zerolatency
+      -g 10 -f rtsp -rtsp_transport tcp {{output}}
+record:
+  # Review events require recording. All media is in this container's bounded
+  # tmpfs, never the production HDD, and disappears when the test stops.
+  enabled: true
+  continuous:
+    days: 1
+snapshots:
+  enabled: true
+  clean_copy: false
+  retain:
+    default: 1
+cameras:
+  snug:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/replay
+          input_args: preset-rtsp-restream
+          roles: [record, detect]
+    detect:
+      enabled: true
+      width: 640
+      height: 360
+      fps: 3
+    objects:
+      track: [person]
+version: 0.17-0

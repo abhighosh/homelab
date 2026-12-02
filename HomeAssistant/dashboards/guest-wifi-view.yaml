@@ -1,0 +1,79 @@
+title: Guest Wi-Fi
+path: guest-wifi
+icon: mdi:wifi
+theme: echo_show_compact
+type: sections
+max_columns: 2
+dense_section_placement: true
+sections:
+  - type: grid
+    column_span: 2
+    cards:
+      - type: conditional
+        conditions:
+          - entity: input_boolean.guest_wifi_qr_ready
+            state: 'on'
+        card:
+          type: grid
+          columns: 2
+          square: false
+          card_mod:
+            style: |
+              :host {
+                display: block;
+                height: 100%;
+                container-type: size;
+              }
+              #root {
+                height: 100%;
+                grid-template-columns: minmax(0, min(42cqw, 100cqh)) minmax(0, 1fr) !important;
+                align-items: start;
+              }
+              #root > * {min-width: 0;}
+          cards:
+            - type: picture-entity
+              entity: camera.guest_wifi_qr
+              camera_view: auto
+              fit_mode: contain
+              aspect_ratio: '1:1'
+              card_mod:
+                style: |
+                  ha-card {
+                    box-sizing: border-box;
+                    width: 100%;
+                    aspect-ratio: 1;
+                    padding: 24px;
+                  }
+              show_name: false
+              show_state: false
+              tap_action: {action: none}
+              hold_action: {action: none}
+            - type: vertical-stack
+              cards:
+                - type: markdown
+                  content: |
+                    ## Scan to join
+
+                    Open your phone's camera and point it at the QR code.
+
+                    Tap the Wi-Fi prompt to connect to the guest network.
+                - type: tile
+                  entity: input_text.guest_wifi_ssid
+                  name: Guest network
+                  icon: mdi:wifi
+                  tap_action: {action: none}
+                  icon_tap_action: {action: none}
+        grid_options: {columns: 24, rows: 5}
+      - type: conditional
+        conditions:
+          - entity: input_boolean.guest_wifi_qr_ready
+            state: 'off'
+        card:
+          type: markdown
+          content: |
+            ## Guest Wi-Fi
+
+            The guest network QR is not configured yet.
+
+            Set the network name and password in **Panel Configuration → Guest Wi-Fi**.
+        grid_options: {columns: 24, rows: 3}

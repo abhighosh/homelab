@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+destination="$HOME/.local/bin/wake-ubuntu-desktop"
+
+install -d -m 0755 "$(dirname "$destination")"
+install -m 0755 "$script_dir/wake-ubuntu-desktop" "$destination"
+
+echo "Installed $destination"
