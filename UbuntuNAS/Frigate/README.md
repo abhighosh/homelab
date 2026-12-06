@@ -77,6 +77,24 @@ cameras and the Nest stream supplied by Starling Home Hub.
 
 ## Host paths
 
+### Upgrade to 0.18.3 (6 December 2026)
+
+Upgraded only Frigate from 0.18.2 to 0.18.3 after validating the existing mounted
+configuration with the new image (`python3 -u -m frigate --validate-config`).
+The read-only migration warning remains expected; validation passed. This
+maintenance release includes nginx/security fixes and tighter go2rtc execution
+and variable-expansion restrictions; existing stream configuration was retained.
+Release: <https://github.com/blakeblackshear/frigate/releases/tag/v0.18.3>.
+
+The database was copied while Frigate was stopped. Private rollback copies of
+the database, original Compose and camera config are on the NAS under
+`/home/abhi/Docker/Scrypted/backups/camera-maintenance-20261206.kIgjWb/`.
+The original image is retained. For rollback, stop Frigate before restoring the
+matching database/config and original Compose; never replace a running SQLite
+database. Nest relay/transcoder images and configuration are unchanged.
+The Kiosk go2rtc proxy was restarted after recreation to refresh its cached
+Frigate upstream address.
+
 ### Upgrade to 0.18.2 (1 November 2026)
 
 Production was upgraded from 0.17.2 to 0.18.2. The config was validated against

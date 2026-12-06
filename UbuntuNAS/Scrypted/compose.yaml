@@ -1,7 +1,8 @@
 services:
   scrypted:
-    # Stable image reviewed 2 November 2026; keep future updates deliberate.
-    image: ghcr.io/koush/scrypted:latest@sha256:e78b4fcecdd6c61acaaf22b50ccef303c738da58cc0be57afdb116521df52296
+    # Pinned upstream image plus its local IPv4 listener correction; see README.
+    build: .
+    image: scrypted-local:0.147.0-ipv4-loopback-1
     container_name: scrypted
     restart: unless-stopped
     network_mode: host

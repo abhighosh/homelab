@@ -81,7 +81,7 @@ services:
 
   frigate:
     # Pin the reviewed maintenance release; upgrades are staged separately.
-    image: ghcr.io/blakeblackshear/frigate:0.18.2
+    image: ghcr.io/blakeblackshear/frigate:0.18.3
     container_name: frigate
     restart: "no"
     stop_grace_period: 30s

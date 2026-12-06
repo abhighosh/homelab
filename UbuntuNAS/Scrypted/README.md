@@ -4,6 +4,58 @@ Scrypted consumes the already-repaired Nest stream at
 `rtsp://127.0.0.1:8556/nest`. Do not add a second client to Starling. Frigate
 and the Nest relay remain independent of Scrypted plugin recovery.
 
+## Local IPC listener correction — 6 December 2026
+
+The pinned server 0.147.0's Python `cluster_listen_zero` used
+`asyncio.start_server(host=None, port=0)`. On this NAS that created separate IPv4
+and IPv6 listeners with **different** ephemeral ports. It advertised the IPv6
+port, but local peer connections use `127.0.0.1`, causing recurring
+`ECONNREFUSED` / `failure ipc connect` errors. The live OpenCV process accepted
+port 38525 over IPv6 but refused it over IPv4. Three isolated reproductions
+confirmed the differing-port behavior. The RPC layer falls back to its original
+proxy, explaining why motion and HomeKit could still work despite the errors.
+This is not proof that the mismatch caused the earlier first-result hangs.
+
+Upstream main already uses `host="127.0.0.1"` for this local-only branch:
+<https://github.com/koush/scrypted/blob/main/server/python/cluster_setup.py>.
+The npm latest package checked on 6 December was still 0.147.0 with the bug.
+
+The small derived image in `Dockerfile` backports **only that line**, retaining
+the existing pinned upstream digest. `patch_cluster_loopback.py` checks the exact
+expected branch and Python syntax, failing the build if the source changes.
+Cluster-mode bindings, NAS IPv6 settings, camera settings and Frigate are not
+modified. The correction is baked into the image, not a live-container edit.
+
+Build/deploy from this directory on the NAS:
+
+```sh
+docker compose build scrypted
+docker compose up -d --no-deps --no-build --pull never scrypted
+```
+
+Do not try to pull `scrypted-local` from a registry. When updating the upstream
+base, inspect whether this backport is still needed; remove the derived build
+once the reviewed release includes the fix rather than blindly reapplying it.
+
+Tests: `python3 -m unittest discover -s UbuntuNAS/Scrypted -p 'test_*.py'`.
+Connection-level tests in the built image confirmed both unset and explicit
+loopback modes advertise a reachable IPv4-only port. Initial live checks after
+deployment showed zero IPC errors/hangs and a new HomeKit recording request.
+Continue observing across subsequent motion cycles; the existing hang watchdog
+remains enabled and is not a substitute for end-to-end HomeKit alert testing.
+
+Private rollback copies on the NAS:
+`/home/abhi/Docker/Scrypted/backups/camera-maintenance-20261206.kIgjWb/`.
+`scrypted-volume.tar.gz` is a consistent stopped-volume backup, verified with
+`gzip -t`. The incomplete first attempt was discarded. Originals of both Compose files and the
+Frigate config/database are also saved there. This directory is private and not
+source-controlled.
+
+To roll back just this fix, restore `scrypted-compose.yaml` from that directory
+to the NAS deployment's `compose.yaml` and recreate Scrypted with `--pull never`.
+The original upstream image remains available locally. No data restore is
+normally needed because the server version and stored configuration are unchanged.
+
 ## Outside/Nest motion recovery (19 October 2026)
 
 HKSV stopped recording while live video and Frigate recording remained usable.
