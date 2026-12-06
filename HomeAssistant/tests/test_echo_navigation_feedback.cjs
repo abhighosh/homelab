@@ -3,8 +3,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 let Card;
 const timers = new Map(); let next = 0;
+const events=[];
 vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../frontend/echo-navigation-card.js'), 'utf8'), {
   HTMLElement: class {}, customElements: {get:()=>undefined, define:(_n,c)=>{Card=c;}},
+  window:{dispatchEvent:e=>events.push(e)},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}},
   setTimeout: fn=>{const id=++next;timers.set(id,()=>{timers.delete(id);fn();});return id;}, clearTimeout: id=>timers.delete(id)
 });
 const card = Object.create(Card.prototype);
@@ -22,6 +24,8 @@ card._hass = {states:{'media_player.test':state('playing')},callService:async(..
   await card._playerHass().callService('media_player','media_next_track',{});
   card._hass.states['media_player.test']=state('playing','Other');card._confirmFeedback();
   assert.equal(title,'This Echo');
+  assert.deepEqual(events.slice(-3).map(e=>e.detail.stage),['started','completed','confirmed']);
+  assert.equal(events.at(-1).detail.entity,'media_player.test');
   await card._playerHass().callService('media_player','media_play',{});
   timers.get(card._feedbackTimer)();assert.equal(title,'Playback not confirmed');
   timers.get(card._feedbackTimer)();assert.equal(title,'This Echo');
@@ -53,5 +57,9 @@ card._hass = {states:{'media_player.test':state('playing')},callService:async(..
   card.hass={...card._hass};
   assert.equal(card._activeCardConfig.entity,'media_player.study');
   assert.equal(title,'Study');
+  card._config.player_entities.Kitchen='media_player.kitchen';
+  card._hass.states['input_select.speaker']={state:'Kitchen'};
+  assert.equal(card._selectedCardConfig().name,'Kitchen - Sonos');
+  assert.equal(card._selectedCardConfig().entity,'media_player.kitchen');
   console.log('Native playback feedback and speaker selection tests passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -73,9 +73,30 @@ Unit tests exercise failure classification, healthy/disabled/authentication skip
 unrelated sources, playback deferral and the retry cap/expiry. Live healthy no-op
 verification is separate from a real post-power-loss boot test.
 
-## 1 November 2026 upgrade
+## 6 December 2026 upgrade
 
-Production now runs `homelab/music-assistant:2.10.9-radio-fixes`, derived from
+Production runs `homelab/music-assistant:2.10.15-radio-fixes`. The official
+2.10.15 source still needs both the BBC live-service ID correction and the
+radio history snapshot/bookkeeping fixes. The loader now attributes the queue
+after resolving the request, so the snapshot is inserted immediately before
+that ownership change. The stop action's upstream decorator stays attached to
+`_handle_stop`, not the snapshot helper. Ten patch regression tests pass, and
+both patched modules compile during the derived-image build.
+
+The verified stopped `/data` backup and original deployment metadata are on the
+NAS in `Maintenance/backups/music-assistant-20261206T204028Z`. Keep that archive
+and the old 2.10.9 image together for rollback; do not downgrade a migrated
+database in place. The earlier onboarding notes below remain historical.
+
+Verification: service healthy; HA 2026.12.0 integration loaded; the existing
+history bridge returns five recent items and 13 queues with boolean Autoplay
+states; BBC Radio 4 resolves with its corrected `bbc_radio_fourfm` ID. No audio
+was started by the upgrade checks. Confirm actual playback on the desired Echo
+or Sonos as a separate user test.
+
+## 1 November 2026 upgrade (historical)
+
+This upgrade deployed `homelab/music-assistant:2.10.9-radio-fixes`, derived from
 the official 2.10.9 release. Both BBC live-list IDs and radio history bookkeeping
 still require the local fixes: the upstream source was reviewed, the guarded
 patches compile during build, and the eight patch regression tests pass.

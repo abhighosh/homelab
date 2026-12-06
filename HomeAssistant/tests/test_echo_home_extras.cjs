@@ -3,7 +3,7 @@ const node=()=>({children:[],append(...x){this.children.push(...x)},replaceChild
 let Card;
 const document={hidden:false,createElement:node};
 vm.runInNewContext(fs.readFileSync(__dirname+'/../frontend/echo-jukebox-card.js','utf8'),{
- HTMLElement:class{},document,window:{dispatchEvent:()=>{}},Event:class{},customElements:{get:()=>undefined,define:(_,c)=>Card=c},
+ HTMLElement:class{},document,window:{dispatchEvent:()=>{}},Event:class{},setTimeout,clearTimeout,customElements:{get:()=>undefined,define:(_,c)=>Card=c},
 });
 (async()=>{
  const card=Object.create(Card.prototype);
@@ -47,7 +47,8 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/../frontend/echo-jukebox-card.js'
  const rail=home.cards[0].cards.at(-1);
  assert.equal(rail.cards.length,4);assert.equal(rail.cards[0].mode,'next');
  assert.equal(rail.cards[0].owner_device,'echo_show_7');
- assert.match(home.cards[0].card_mod.style,/calc\(\(100% - 48px\) \/ 5\)/);
+ assert.match(home.cards[0].card_mod.style,/calc\(\(100% - 32px\) \/ 5\)/);
+ assert.match(rail.card_mod.style,/gap:8px !important/);
  assert.match(home.cards[0].card_mod.style,/minmax\(0,var\(--echo-home-left-width\)\) minmax\(0,1fr\)/);
  assert.equal(rail.cards[1].tap_action.url_path,'ks://music-library');
  assert.equal(rail.cards[1].vertical,false);

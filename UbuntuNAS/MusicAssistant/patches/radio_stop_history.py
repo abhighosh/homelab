@@ -1,4 +1,4 @@
-"""Snapshot radio listening before stop teardown (reviewed on MA 2.10.9)."""
+"""Snapshot radio listening before stop teardown (reviewed on MA 2.10.15)."""
 from pathlib import Path
 import py_compile
 
@@ -52,14 +52,25 @@ def patch_source(source):
     if section.count(anchor) != 1 or '_record_stopped_radio' in source:
         raise ValueError('Stop implementation changed; review/remove radio history patch')
     section = section.replace(anchor, '            await self._record_stopped_radio(queue_id)\n' + anchor)
-    return source[:start] + HELPER + section + source[end:]
+    # Keep the upstream action decorator attached to _handle_stop, not our helper.
+    prefix = source[:start]
+    decorator = '    @handle_play_action\n'
+    if prefix.endswith(decorator):
+        prefix = prefix[:-len(decorator)]
+        section = decorator + section
+    return prefix + HELPER + section + source[end:]
 
 
 def patch_loader(source):
-    anchor = '        # save the user requesting the playback (clear it for anonymous playback)\n'
+    anchors = (
+        '        # save the user requesting the playback (clear it for anonymous playback)\n',
+        '        # the request resolved in time, so the queue plays for this user from here on\n',
+    )
+    matches = [anchor for anchor in anchors if source.count(anchor) == 1]
     types = 'in (MediaType.TRACK, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.ARTIST)'
-    if source.count(anchor) != 1 or '_record_stopped_radio' in source:
+    if len(matches) != 1 or '_record_stopped_radio' in source:
         raise ValueError('Queue ownership implementation changed; review radio history patch')
+    anchor = matches[0]
     if source.count(types) != 1:
         raise ValueError('Enqueued item bookkeeping changed; review radio history patch')
     source = source.replace(types, 'in (MediaType.TRACK, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.ARTIST, MediaType.RADIO)')

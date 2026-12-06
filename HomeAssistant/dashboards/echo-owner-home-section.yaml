@@ -81,7 +81,7 @@ cards:
         card:
           type: media-control
           entity: media_player.kitchen
-          name: Kitchen
+          name: Kitchen - Sonos
       # One native, hourly-bucketed history graph; only mounted on taller screens.
       # Label the sensor honestly: this is the hall thermostat, not the Show's room.
       - type: conditional

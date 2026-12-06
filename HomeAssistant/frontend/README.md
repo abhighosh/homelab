@@ -747,6 +747,27 @@ Narrow queues arrange the four action buttons in two columns. Current-track and
 boundary actions remain protected. Edits return their confirmed queue snapshot
 on the same Music Assistant connection; the affected row stays highlighted and
 controls stay busy until that order is painted, avoiding a second client refresh.
+Mounted queues also refresh immediately on selected-player track/transport/shuffle
+changes and when an owner playlist-start operation finishes, rather than waiting
+for the 15-second fallback timer. Playback-position ticks cause no extra requests.
+The previous rows are temporarily dimmed and non-interactive with “Updating queue…”
+until the fresh snapshot arrives; in-flight older snapshots are discarded.
+Queue edits update the existing row in place before sending the request: other
+action buttons visibly dim, the tapped action shows a spinner, and the artist
+caption becomes the action status. A bounded paint opportunity precedes the
+request, avoiding a full artwork/list rebuild before feedback is visible.
+After tapping Home's Next up tile, the tile hides the skipped target immediately
+and briefly rechecks the native queue (500 ms, at most eight retries) if HA still
+reports that target as next. It shows “Updating next track…” instead of a stale
+clickable track; only one skip command is sent. Normal background refresh remains
+the fallback if upstream queue confirmation takes longer.
+The stock Now Playing next/previous controls also signal the matching mounted
+Next up/Queue cards when a command starts, returns and is confirmed by the player.
+Old entries show an updating state during the command; a single 750 ms catch-up
+read handles delayed queue events. Other selected speakers are unaffected.
+Media-pane stock cards use the existing navigation/feedback wrapper in
+`controls_only` mode: no navigation, replacement controls or playback service
+changes. Owner dashboard strategy adds this wrapper; guest YAML declares it.
 
 The registered jukebox module is `/local/echo-jukebox-card.js?v=20261128queue-edit`.
 Increment the resource URL when deploying JavaScript updates: HA serves `/local`

@@ -1,4 +1,4 @@
-"""Fix BBC live browse IDs (reviewed on 2.10.9), failing closed on changed code."""
+"""Fix BBC live browse IDs (reviewed on 2.10.15), failing closed on changed code."""
 from pathlib import Path
 import py_compile
 

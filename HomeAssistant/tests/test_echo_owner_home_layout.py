@@ -2,17 +2,20 @@
 import unittest
 from pathlib import Path
 import yaml
+from HomeAssistant.tests.dashboard_yaml import load_dashboard
 
 
 class OwnerHomeLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.section = yaml.safe_load((Path(__file__).parents[1] / 'dashboards' /
-                                      'echo-owner-home-section.yaml').read_text())
+        cls.section = load_dashboard(Path(__file__).parents[1] / 'dashboards' /
+                                     'echo-owner-home-section.yaml')
 
     def test_existing_row_sizes_and_columns_preserved(self):
         top, statuses, lighting = self.section['cards']
-        self.assertEqual(len(top['cards']), 3)
+        self.assertEqual(len(top['cards']), 4)
+        self.assertEqual(top['cards'][3]['type'], 'conditional')
+        self.assertEqual(top['cards'][3]['card']['entity'], 'sensor.thermostat_2_current_temperature')
         self.assertEqual(top['grid_options']['rows'], 2)
         self.assertEqual(statuses['grid_options']['rows'], 2)
         self.assertEqual(lighting['grid_options']['rows'], 1)
@@ -24,7 +27,9 @@ class OwnerHomeLayoutTests(unittest.TestCase):
         self.assertIn('grid-template-rows:minmax(0,1fr)', style)
         self.assertIn('min-height:0', style)
         self.assertIn('overflow:hidden', style)
-        self.assertIn('height:var(--echo-owner-top-height)', style)
+        self.assertIn('height:100%;min-height:0', style)
+        self.assertIn('height: clamp(120px, calc(100dvh - 280px), 520px)',
+                      self.section['card_mod']['style'])
 
     def test_backdrop_does_not_drive_width_dependent_height(self):
         clock = self.section['cards'][0]['cards'][0]
@@ -35,7 +40,7 @@ class OwnerHomeLayoutTests(unittest.TestCase):
 
     def test_all_enrolled_echo_players_have_home_cards(self):
         players = self.section['cards'][0]['cards'][2]['player_entities']
-        for n in range(1, 7):
+        for n in range(1, 8):
             self.assertIn(f'media_player.echo_show_{n}', players.values())
 
 

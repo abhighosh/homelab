@@ -1,5 +1,26 @@
 # Frigate on ubuntu-nas
 
+## Security maintenance — 6 December 2026
+
+Compose now pins Frigate `0.18.4` and MediaMTX `1.22.1`. Frigate's release
+includes the nginx-vod update and an API account-creation security correction.
+The existing camera inputs, recording policy, Intel acceleration, authentication,
+and Nest transcoder image/settings are unchanged. Scrypted's separate local
+IPC backport is retained unchanged.
+
+The new image passed native config validation. A verified stopped backup of the
+Frigate database, config, JWT secret, optional HomeKit config, previous database
+and model cache is on the NAS at
+`Maintenance/backups/frigate-20261206T204829Z`. The archive is private and excludes
+recordings. Earlier `204458Z` and `204612Z` backup attempts did not pass and must
+not be selected for rollback. Original Compose/image metadata accompanies the
+successful archive. MediaMTX uses the same Compose file and has no mutable data.
+
+After recreation, restart `go2rtc-kiosk-proxy` so nginx resolves Frigate's current
+container address. All six cameras returned to approximately 5 fps with fresh
+recordings; the detector ran around 14 ms. The Nest transcoder reconnected to
+the new relay without a restart or another Starling client.
+
 ## Browser live-view allowlist — 3 November 2026
 
 go2rtc's API allowlist must include `/api/ws` alongside `/api/streams` and

@@ -39,6 +39,12 @@ const base={views:[{cards:[{entity:'input_select.echo_media_player'},
  assert.match(enlarged.card_mod.style['.'],/height:100%/);
  assert.match(enlarged.card_mod.style['.'],/font-size:22px/);
  assert.equal(enlarged.card_mod.style.other,'kept');
+ const native={views:[{path:'media',cards:[{type:'conditional',card:{type:'media-control',entity:'media_player.kitchen',grid_options:{columns:12}}}]}]};
+ const observed=Strategy.withPlaybackFeedback(native).views[0].cards[0].card;
+ assert.equal(observed.type,'custom:echo-navigation-card');assert.equal(observed.controls_only,true);
+ assert.equal(observed.playback_feedback,true);assert.equal(observed.card.type,'media-control');
+ assert.equal(observed.grid_options.columns,12);assert.equal(observed.card.grid_options,undefined);
+ assert.equal(native.views[0].cards[0].card.type,'media-control');
  window.kioskSatellite={getDeviceInfo:async()=>({name:'Not enrolled'})};
  await assert.rejects(()=>Strategy.generate({},hass),/identity enrolled/);
  console.log('Owner scoping: all seven independent, common library and routes retained, unknown device fails closed');

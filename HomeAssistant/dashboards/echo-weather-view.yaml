@@ -47,19 +47,9 @@ sections:
         forecast_slots: 7
         round_temperature: true
         grid_options: {columns: 18, rows: 1.85, min_rows: 1}
-      - type: conditional
-        conditions:
-          - entity: sensor.echo_hourly_forecast
-            state_not: ok
-        card:
-          type: markdown
-          content: >-
-            {{ 'Showing a cached forecast while the weather service is unreachable.'
-               if is_state('sensor.echo_hourly_forecast', 'cached')
-               else 'Hourly forecast is currently unavailable.' }}
-        grid_options: {columns: 24}
       - type: custom:echo-loading-card
         responsive_chart: true
+        forecast_status_entity: sensor.echo_hourly_forecast
         grid_options: {columns: 24, rows: 3}
         card:
           type: custom:apexcharts-card

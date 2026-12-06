@@ -1,4 +1,97 @@
-# Container maintenance — 2 November 2026
+# Container maintenance
+
+## 6 December 2026
+
+Staged upgrades on the Pi and NAS after reviewing upstream release notes:
+
+| Service | Previous | Current |
+| --- | --- | --- |
+| Home Assistant | 2026.10.4 | 2026.12.0 |
+| Music Assistant (local radio fixes retained) | 2.10.9 | 2.10.15 |
+| Homepage | 2.7.0 | 2.9.1 |
+| Zigbee2MQTT | 2.14.3 | 2.14.4 |
+| AdGuard Home | 0.107.79 | 1.0.1 |
+| Nginx Proxy Manager | 2.16.0 | 2.17.1 |
+| Open WebUI | 0.12.5 | 0.13.5 |
+| Uptime Kuma | 2.5.9 | 2.5.13 |
+| ntfy | 2.37.1 | 2.38.3 |
+| Frigate | 0.18.3 | 0.18.4 |
+| Nest MediaMTX relay | 1.21.3 | 1.22.1 |
+| Glances, Pi and NAS | 4.5.8-full | 4.5.10-full |
+| Omada Controller | 6.3.0.111 | 6.3.0.112 |
+| Wyoming Piper | 2.5.2 | 2.5.5 (immutable image digest) |
+| RomM MariaDB | 11.4.13 | 11.4.14 |
+| Camera-view nginx proxy | 1.29.8-alpine | 1.31.10-alpine |
+
+The final infrastructure batch uses Glances 4.5.10, the supported v4 security
+branch. Glances 5.0 changes the API schema and password format and is deliberately
+deferred until Homepage compatibility is addressed. Both actual Homepage metrics
+widgets return 200 with CPU, memory, temperature, uptime and filesystem data.
+Piper retains `en_GB-alan-low`, its existing settings and model data; a Wyoming
+test synthesized 66,560 bytes of audio without playing it on any device. RomM's
+85 library records remain, the ROM table quick-check is OK, and the application
+and database are healthy. Omada is healthy and all five known APs respond; no
+AP firmware, Wi-Fi channels, or adoption settings were changed. The camera proxy
+passed nginx config validation and was replaced without restarting Frigate.
+
+Verified stopped backups for this batch: Pi
+`omada-controller-20261206T211151Z`, `voice-piper-20261206T211337Z`; NAS
+`romm-db-20261206T211330Z` (RomM stopped around the database backup).
+Original stateless deployment copies are in Pi
+`final-infrastructure-20261206.UR6fzK` and NAS
+`final-infrastructure-20261206.Ha8MI9`, under the same private backups directory.
+
+Separate follow-up: Pi Docker warns that memory/swap limits cannot be enforced.
+The running kernel command line explicitly contains `cgroup_disable=memory`.
+This boot setting was not changed as part of container maintenance; addressing
+it requires a separately reviewed boot-config change and reboot. Existing CPU
+and thread limits were retained. Final frontend regression run: all 16 JS test
+files pass; an obsolete inline-removal test was updated to assert the current
+four queue actions, current-track protection, read-only mode and scroll retention.
+
+All affected stateful applications received stopped, gzip/tar-verified backups
+under `Maintenance/backups/<container>-20261206T...` on their respective host.
+Each includes the original deployment file and image ID in `rollback.json`.
+HA's backup is `homeassistant-20261206T204024Z`; MA's is
+`music-assistant-20261206T204028Z`; the successful Frigate backup is
+`frigate-20261206T204829Z`. The earlier Frigate `204458Z` and `204612Z` attempts
+failed and are not verified rollback archives. No backups, images or volumes
+were pruned. Restore matching old data and image together while stopped if a
+database migration needs rolling back.
+
+The backup helper now mounts only the requested persistent application-data
+mounts rather than inheriting unrelated tmpfs/recording mounts. Frigate's stable
+files were explicitly selected to avoid transient runtime marker changes.
+
+Home Assistant config validation passed on a disposable writable copy before
+deployment. Its official Hive library remains 1.0.10; no Hive image patch was
+reintroduced. The existing HACS entry migrated to Marketplace, and registry
+migrations completed. Music Assistant's two guarded radio patches were reviewed
+against the new source, rebuilt, and passed ten tests. Scrypted's 0.147.0 local
+IPC backport remains unchanged. RomM and Komodo were not upgraded again.
+
+Verified: key HA integrations loaded (Hive, Hue, Sonos, MQTT, Frigate, MA,
+ESPHome, Wyoming, Met and Marketplace); live Kitchen Show 8 homepage connected
+with no error cards; heating/hot-water/weather available; HA database quick-check
+OK; 161 Python configuration tests ran (159 passed, two dependency skips tested
+separately inside HA); two actual Hive library tests and six focused queue/player JS test
+files passed. The existing music history bridge reads recents, 13 queues and
+Autoplay states, and Radio 4 resolves without starting audio. Actual audible
+playback remains a user end-to-end check.
+
+Private/public DNS resolution passed following AdGuard's upgrade. NPM's nginx
+config and installed Cloudflare Certbot plugin validate; no forced certificate
+renewal was requested. Main HTTPS endpoints return 200; all ten active Kuma
+monitors are up. Open WebUI's database quick-check is OK, retaining one user and
+45 chats. Six cameras process approximately 5 fps and have fresh recordings.
+
+Ubuntu Desktop's four pending Snaps (Firefox, Firmware Updater, GNOME runtime,
+Snap Store) were refreshed. No reboot is required; Steam Remote Play still
+listens and Sunshine remains disabled. Snap reports an older, non-fatal
+Snap Store warning about unknown `ubuntu-drivers-observe` interface (last seen
+15 days before this maintenance); it was not introduced or broadly worked around.
+
+## 2 November 2026 (historical)
 
 For the 9 November power-cut/startup-order repair, see
 [PI_NETWORK_BOOT.md](PI_NETWORK_BOOT.md). Installation requires the documented

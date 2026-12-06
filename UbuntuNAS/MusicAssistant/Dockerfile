@@ -1,4 +1,4 @@
-FROM ghcr.io/music-assistant/server:2.10.9
+FROM ghcr.io/music-assistant/server:2.10.15
 
 # Temporary upstream BBC browse fix; remove once the base image includes it.
 COPY patches/bbc_live_ids.py /tmp/bbc_live_ids.py

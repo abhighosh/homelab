@@ -2,6 +2,7 @@
 from pathlib import Path
 import unittest
 import yaml
+from HomeAssistant.tests.dashboard_yaml import load_dashboard
 
 ROOT=Path(__file__).parents[1]
 class Loader(yaml.SafeLoader): pass
@@ -16,7 +17,7 @@ def cards(value):
 
 class TapPolicyTests(unittest.TestCase):
     def test_home_navigation_on_body_and_icon(self):
-        config=yaml.safe_load((ROOT/'dashboards/echo-owner-home-section.yaml').read_text())
+        config=load_dashboard(ROOT/'dashboards/echo-owner-home-section.yaml')
         targets={'sensor.echo_cat_location':'presence','sensor.echo_abhi_location':'presence',
                  'sensor.echo_vacuum_summary':'overview','sensor.echo_mower_summary':'overview'}
         found=[]
@@ -47,7 +48,7 @@ class TapPolicyTests(unittest.TestCase):
                         self.assertEqual(card['icon_tap_action'],card['tap_action'])
 
     def test_schedule_confirmation_is_not_bypassed_by_icon(self):
-        config=yaml.safe_load((ROOT/'dashboards/echo-owner-home-section.yaml').read_text())
+        config=load_dashboard(ROOT/'dashboards/echo-owner-home-section.yaml')
         for card in cards(config):
             if card.get('entity') in ['input_boolean.roborock_schedule_enabled','switch.garden_rodney_enable_schedule']:
                 self.assertIn('confirmation',card['tap_action'])

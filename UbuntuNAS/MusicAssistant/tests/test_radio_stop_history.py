@@ -67,6 +67,24 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         self.tracker.logger.warning.assert_called_once()
         self.assertNotIn('do not expose', str(self.tracker.logger.warning.call_args))
 
+    def test_new_loader_snapshots_before_resolved_owner_reassignment(self):
+        source = ('in (MediaType.TRACK, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.ARTIST)\n'
+                  '        # the request resolved in time, so the queue plays for this user from here on\n'
+                  '        queue_data.userid = playback_userid\n')
+        result = patch.patch_loader(source)
+        self.assertLess(result.index('await self._record_stopped_radio'), result.index('queue_data.userid ='))
+        self.assertIn('MediaType.ARTIST, MediaType.RADIO)', result)
+        with self.assertRaises(ValueError): patch.patch_loader(result)
+
+    def test_stop_action_decorator_stays_on_stop_not_history_helper(self):
+        source = ('    @handle_play_action\n'
+                  '    async def _handle_stop(self, queue_id: str) -> None:\n'
+                  '            await self.mass.players._handle_cmd_stop(queue_id)\n'
+                  '    @handle_play_action\nnext_method\n')
+        result = patch.patch_source(source)
+        self.assertIn('    @handle_play_action\n    async def _handle_stop', result)
+        self.assertNotIn('    @handle_play_action\n    async def _record_stopped_radio', result)
+
     def test_patch_precedes_device_teardown_and_rejects_changed_source(self):
         source = ('    async def _handle_stop(self, queue_id: str) -> None:\n'
                   '            await self.mass.players._handle_cmd_stop(queue_id)\n'

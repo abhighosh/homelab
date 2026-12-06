@@ -1,6 +1,7 @@
 from pathlib import Path
 import unittest
 import yaml
+from HomeAssistant.tests.dashboard_yaml import load_dashboard
 
 
 class DashboardLoader(yaml.SafeLoader):
@@ -44,7 +45,7 @@ class MediaLayoutTests(unittest.TestCase):
         config=yaml.load(path.read_text(), Loader=DashboardLoader)
         home=next(v for v in config['views'] if isinstance(v,dict) and v.get('path')=='home')
         self.assertEqual(home['sections'][0],'dashboards/echo-owner-home-section.yaml')
-        cards=yaml.safe_load((root/'dashboards/echo-owner-home-section.yaml').read_text())['cards']
+        cards=load_dashboard(root/'dashboards/echo-owner-home-section.yaml')['cards']
         top=cards[0]
         self.assertEqual(top['columns'],10)
         self.assertIn('grid-column:span 3',top['card_mod']['style'])
@@ -55,7 +56,9 @@ class MediaLayoutTests(unittest.TestCase):
         player=top['cards'][2]
         self.assertEqual(player['card']['type'],'media-control')
         self.assertEqual(player['entity_selector'],'input_select.echo_media_player')
-        self.assertEqual(len(player['player_entities']),5)
+        self.assertEqual(set(player['player_entities'].values()),
+                         {'media_player.kitchen', 'media_player.snug', 'media_player.spotify_agonline'} |
+                         {f'media_player.echo_show_{n}' for n in range(1, 8)})
         cameras=next(v for v in config['views'] if isinstance(v,dict) and v.get('path')=='cameras')
         self.assertEqual(cameras['sections'][0]['cards'][-1],'dashboards/echo-recent-detections-card.yaml')
         detections=yaml.safe_load((root/'dashboards/echo-recent-detections-card.yaml').read_text())

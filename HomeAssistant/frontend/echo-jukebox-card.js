@@ -21,6 +21,12 @@ class EchoJukeboxCard extends HTMLElement {
         .queue-art{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:8px;background:rgba(127,127,127,.12)}
         .queue-art img{width:100%;height:100%;object-fit:cover;border-radius:8px}.queue-art .current-marker{position:absolute;right:-3px;bottom:-3px;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--success-color,#43a047);color:white;--mdc-icon-size:14px}
         .row.pending{background:rgba(127,127,127,.12);border-radius:8px}.row.pending .detail{color:var(--primary-color)}
+        .list.editing .queue-actions button{opacity:.3!important;filter:grayscale(1);pointer-events:none}
+        .list.editing .queue-actions button.pending-action{opacity:1!important;filter:none;color:var(--primary-color);border-color:var(--primary-color)}
+        .pending-action ha-icon{animation:queue-spin 1s linear infinite}
+        @keyframes queue-spin{to{transform:rotate(360deg)}}
+        @media(prefers-reduced-motion:reduce){.pending-action ha-icon{animation:none}}
+        .list.updating{opacity:.5;pointer-events:none}
         .queue-actions .play-next{color:var(--primary-color)}
         @container(max-width:420px){.queue-actions{display:grid;grid-template-columns:repeat(2,36px);gap:2px}.queue-actions button{min-width:36px;min-height:36px}}
         .search .row{padding:9px 0}.empty{color:var(--secondary-text-color);padding:18px 2px;font-size:14px}
@@ -48,6 +54,7 @@ class EchoJukeboxCard extends HTMLElement {
     this.shadowRoot.querySelector('.refresh').onclick = () => this._queue();
     this._visible = () => { if (!document.hidden && this._config?.mode !== 'search') this._queue(true); };
     this._updated = () => {if(this._config?.mode !== 'search')this._queue(true);};
+    this._playbackChanged = event => this._onPlaybackChange(event.detail);
   }
   setConfig(config) {
     this._config = {scope: 'owner', mode: 'queue', ...config};
@@ -94,17 +101,71 @@ class EchoJukeboxCard extends HTMLElement {
         if(this.isConnected)this._queue(true);
       }
     }
+    if(this._config.mode==='queue')this._observeQueuePlayback();
+  }
+  _queuePlaybackKey(){
+    const state=this._hass?.states?.[this._player];
+    if(!state)return null;
+    const a=state.attributes||{};
+    // Position ticks must not trigger MA reads. Track, transport and shuffle
+    // changes do, using the actual player returned by the queue bridge.
+    return JSON.stringify([this._player,state.state,a.media_content_id,a.media_title,a.active_queue,a.shuffle]);
+  }
+  _onPlaybackChange(detail){
+    if(!detail || !['queue','next'].includes(this._config.mode))return;
+    const entity=this._config.mode==='next'?this._config.player_entities?.[this._selected]:this._player;
+    const guestAlias=this._config.scope!=='owner'?'media_player.'+this._config.scope+'_guest_player':null;
+    if(detail.entity!==entity && detail.entity!==guestAlias)return;
+    this._revision=(this._revision||0)+1;
+    clearTimeout(this._controlRefreshTimer);
+    if(detail.stage==='started'){
+      this._controlPending=true;
+      if(this._config.mode==='next'){
+        if(detail.service==='media_next_track' && this._nextTarget){
+          this._nextSkippedId=this._nextTarget.id;this._nextSkippedEntity=entity;this._nextRefreshAttempts=0;
+        }
+        this._empty('Updating next track…');
+      }else{
+        this._queueRefreshPending=true;this._list.classList.add('updating');
+        this._list.setAttribute('aria-busy','true');this._render();this._message('Updating queue…');
+      }
+      return;
+    }
+    this._controlPending=false;
+    if(detail.stage==='failed')this._nextSkippedId=null;
+    this._queue(true);
+    // A native service can return before its queue event reaches HA. One
+    // short catch-up read complements the actual player-state confirmation.
+    this._controlRefreshTimer=setTimeout(()=>{if(this.isConnected)this._queue(true);},750);
+  }
+  _observeQueuePlayback(){
+    const key=this._queuePlaybackKey();
+    const prefix=this._config.owner_device?this._config.owner_device+'_owner':'echo';
+    const busy=this._config.scope==='owner' && this._hass.states['binary_sensor.'+prefix+'_music_busy']?.state==='on';
+    const completed=this._queuePlaybackBusy===true && !busy;
+    this._queuePlaybackBusy=busy;
+    if(!key)return;
+    const changed=this._queuePlaybackSignature!=null && key!==this._queuePlaybackSignature;
+    this._queuePlaybackSignature=key;
+    if(!(changed||completed)||!this.isConnected)return;
+    // Invalidate a silent read already in flight; its finally block rereads.
+    this._revision=(this._revision||0)+1;
+    this._queueRefreshPending=true;
+    this._list.classList.add('updating');this._list.setAttribute('aria-busy','true');
+    this._render();this._message('Updating queue…');
+    this._queue(true);
   }
   connectedCallback() {
     if(this._config?.mode==='library'){if(this._hass)this._renderLibrary();return;}
     document.addEventListener('visibilitychange', this._visible);
     window.addEventListener('echo-jukebox-updated', this._updated);
+    window.addEventListener('echo-playback-change', this._playbackChanged);
     this._timer = setInterval(() => {
       if (!document.hidden && this._config?.mode !== 'search') this._queue(true);
     }, 15000);
     if (this._hass && this._config?.mode !== 'search') this._queue(true);
   }
-  disconnectedCallback() { clearInterval(this._timer); document.removeEventListener('visibilitychange', this._visible); window.removeEventListener('echo-jukebox-updated', this._updated); }
+  disconnectedCallback() { clearInterval(this._timer);clearTimeout(this._nextRefreshTimer);clearTimeout(this._controlRefreshTimer); document.removeEventListener('visibilitychange', this._visible); window.removeEventListener('echo-jukebox-updated', this._updated);window.removeEventListener('echo-playback-change',this._playbackChanged); }
   getCardSize() {return 5;}
   _empty(text) {this._nextTarget=null;this._nextSignature=null;this._list.replaceChildren(); const e = document.createElement('div'); e.className='empty'; e.textContent=text; this._list.append(e);}
   _message(text, error=false) {
@@ -174,7 +235,27 @@ class EchoJukeboxCard extends HTMLElement {
   _busy(value) {
     this._loading=value;
     if(value)this._mutationRevision=(this._mutationRevision||0)+1;
+    if(this._config?.mode==='queue')this._list?.classList?.toggle('editing',value);
     this.shadowRoot.querySelectorAll('button').forEach(b=>b.disabled=value || b.dataset?.queueBoundary==='true');
+  }
+  _showQueuePending(item,label,action,direction){
+    // Update only the existing row. Rebuilding a long queue (and its album
+    // images) before the first paint can delay feedback on slower tablets.
+    const row=[...this._list.querySelectorAll('.row')].find(r=>r.dataset.queueItem===item.id);
+    if(!row)return;
+    row.classList.add('pending');
+    const detail=row.querySelector('.detail');if(detail)detail.textContent=label;
+    const key=action==='move'?(direction<0?'move-up':'move-down'):action;
+    const button=[...row.querySelectorAll('.queue-actions button')].find(b=>b.dataset.queueAction===key);
+    if(button){button.classList.add('pending-action');const icon=button.querySelector('ha-icon');if(icon)icon.icon='mdi:loading';}
+  }
+  _paintQueueFeedback(){
+    return new Promise(resolve=>{
+      // Let disabled controls and the spinner reach the screen before the
+      // request; bounded fallback also works if the page becomes hidden.
+      const fallback=setTimeout(resolve,100);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(fallback);resolve();}));
+    });
   }
   async _request(payload) {
     const response = await this._hass.callWS({type:'call_service',domain:'script',service:'echo_jukebox',
@@ -197,7 +278,7 @@ class EchoJukeboxCard extends HTMLElement {
   }
   async _queue(background=false) {
     if(this._config?.mode==='next')return this._next();
-    if(!this._hass||this._loading||this._refreshing||!this.isConnected)return;
+    if(!this._hass||this._loading||this._refreshing||this._controlPending||!this.isConnected)return;
     this._refreshing=true;
     let revision=this._revision,mutation=this._mutationRevision||0,visibleBusy=false;
     try {
@@ -222,14 +303,18 @@ class EchoJukeboxCard extends HTMLElement {
     }
   }
   _applyQueueResult(result) {
+    const pending=this._queueRefreshPending;
+    this._queueRefreshPending=false;
+    this._list?.classList?.remove('updating');this._list?.setAttribute?.('aria-busy','false');
     const signature=JSON.stringify([result.queue,result.items]);
-    const changed=signature!==this._queueSignature || this._player!==result.player;
+    const changed=pending || signature!==this._queueSignature || this._player!==result.player;
     this._player=result.player;this._queueId=result.queue;this._items=result.items;
+    this._queuePlaybackSignature=this._queuePlaybackKey();
     if(changed){this._render();this._queueSignature=signature;}
     this._message(result.items.length ? `${result.total} queued · ${this._selected}` : this._selected);
   }
   async _next() {
-    if(!this._hass||this._refreshing||this._nextActionBusy||!this.isConnected||document.hidden)return;
+    if(!this._hass||this._refreshing||this._nextActionBusy||this._controlPending||!this.isConnected||document.hidden)return;
     this._refreshing=true;
     const revision=this._revision;
     try {
@@ -245,6 +330,20 @@ class EchoJukeboxCard extends HTMLElement {
       const queue=response.response?.[entity];
       const radio=queue?.current_item?.media_item?.media_type==='radio';
       const item=radio?null:queue?.next_item;
+      if(this._nextSkippedId && entity!==this._nextSkippedEntity)this._nextSkippedId=null;
+      if(this._nextSkippedId && item?.queue_item_id===this._nextSkippedId){
+        // The skip command can finish before HA's cached queue catches up.
+        // Never re-advertise the track just skipped to as the next target.
+        this._empty('Updating next track…');
+        clearTimeout(this._nextRefreshTimer);
+        if((this._nextRefreshAttempts||0)<8){
+          this._nextRefreshAttempts=(this._nextRefreshAttempts||0)+1;
+          this._nextRefreshTimer=setTimeout(()=>{if(this.isConnected)this._next();},500);
+        }
+        return;
+      }
+      this._nextSkippedId=null;clearTimeout(this._nextRefreshTimer);
+      this.removeAttribute?.('aria-busy');
       if(!item){this._empty(radio?'Live radio':'Nothing queued');return;}
       this._nextTarget={entity,id:item.queue_item_id,revision};
       const media=item.media_item||{};
@@ -280,14 +379,19 @@ class EchoJukeboxCard extends HTMLElement {
       const queue=response.response?.[target.entity];
       if(target.revision!==this._revision || queue?.next_item?.queue_item_id!==target.id ||
           queue?.current_item?.media_item?.media_type==='radio')return;
+      this._nextSkippedId=target.id;this._nextSkippedEntity=target.entity;
+      this._nextRefreshAttempts=0;
+      this._empty('Starting next track…');
       await this._hass.callService('media_player','media_next_track',{entity_id:target.entity});
+      this._empty('Updating next track…');
       window.dispatchEvent(new Event('echo-jukebox-updated'));
     }catch{
+      this._nextSkippedId=null;
       if(caption)caption.textContent='Unable to skip · tap to retry';
       return;
     }finally{
       this._nextActionBusy=false;
-      this.removeAttribute('aria-busy');
+      if(!this._nextSkippedId)this.removeAttribute('aria-busy');
       this._nextSignature=null;
       // Always reread the queue, including when the displayed item was stale.
       this._next();
@@ -309,15 +413,18 @@ class EchoJukeboxCard extends HTMLElement {
     return this._queueAction(item,'remove');
   }
   async _queueAction(item, action, direction) {
-    if(this._loading || item.current)return;
+    if(this._loading || this._queueRefreshPending || item.current)return;
     const position=this._items.findIndex(i=>i.id===item.id);
     const neighbour=this._items[position+direction];
     if(action==='move' && (!neighbour || neighbour.current))return;
     this._busy(true);
     const label={move:'Moving track…',play_item:'Starting track…',play_next:'Moving to play next…',remove:'Removing track…'}[action];
-    this._pendingItemId=item.id;this._pendingLabel=label;this._render();this._message(label);
+    this._pendingItemId=item.id;this._pendingLabel=label;
+    this._showQueuePending(item,label,action,direction);this._message(label);
     const revision=this._revision;
     try{
+      await this._paintQueueFeedback();
+      if(revision!==this._revision)return;
       const result=await this._request({action,item_id:item.id,direction,
         neighbour_id:neighbour?.id,player:this._player,queue:this._queueId,selection:this._selected});
       if(revision!==this._revision)return;
@@ -346,6 +453,7 @@ class EchoJukeboxCard extends HTMLElement {
     if(!this._items.length){this._empty(this._config.mode==='search'?'No results found.':'Queue is empty.');return;}
     for(const item of this._items){
       const row=document.createElement('div');row.className='row'+(item.id===this._pendingItemId?' pending':'');
+      row.dataset.queueItem=item.id;
       const icon=document.createElement('ha-icon');icon.icon=item.current?'mdi:play':
         ({track:'mdi:music-note',album:'mdi:album',playlist:'mdi:playlist-music',radio:'mdi:radio'}[item.type]||'mdi:music-note');
       if(item.current)icon.className='current'; row.append(icon);
@@ -363,7 +471,7 @@ class EchoJukeboxCard extends HTMLElement {
       }else{
         const jump=document.createElement('button');jump.className='queue-track';
         jump.setAttribute('aria-label',(item.current?'Current track: ':'Play ')+item.name);
-        jump.dataset.queueBoundary=String(Boolean(item.current));jump.disabled=Boolean(item.current)||this._loading;
+        jump.dataset.queueBoundary=String(Boolean(item.current));jump.disabled=Boolean(item.current)||this._loading||this._queueRefreshPending;
         const art=document.createElement('span');art.className='queue-art';
         if(item.image && /^https?:\/\//.test(item.image)){
           const image=document.createElement('img');image.src=item.image;image.alt='';image.loading='lazy';image.decoding='async';
@@ -376,11 +484,12 @@ class EchoJukeboxCard extends HTMLElement {
           const position=this._items.indexOf(item);
           for(const [label,mdi,direction] of [['Play next','mdi:arrow-collapse-up',2],['Move up','mdi:chevron-up',-1],['Move down','mdi:chevron-down',1],['Remove from queue','mdi:trash-can-outline',0]]){
             const button=document.createElement('button');button.title=label;button.setAttribute('aria-label',label+' — '+item.name);
+            button.dataset.queueAction=direction===2?'play_next':direction===-1?'move-up':direction===1?'move-down':'remove';
             if(direction===2)button.className='play-next';
             const boundary=direction===2 ? item.can_play_next===false || position===(this._items[0]?.current?1:0)
               : direction===-1 ? item.can_move_up===false || position===0 || this._items[position-1]?.current
               : direction===1 ? item.can_move_down===false || position===this._items.length-1 : false;
-            button.dataset.queueBoundary=String(Boolean(boundary));button.disabled=Boolean(boundary)||this._loading;
+            button.dataset.queueBoundary=String(Boolean(boundary));button.disabled=Boolean(boundary)||this._loading||this._queueRefreshPending;
             const i=document.createElement('ha-icon');i.icon=mdi;button.append(i);
             button.onclick=e=>{e.stopPropagation();direction===2?this._queueAction(item,'play_next'):direction?this._queueAction(item,'move',direction):this._remove(item);};actions.append(button);
           }row.append(actions);

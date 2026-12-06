@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import unittest
 import yaml
+from HomeAssistant.tests.dashboard_yaml import load_dashboard
 
 spec = importlib.util.spec_from_file_location('echo_weather', Path(__file__).parents[1] / 'packages/echo_weather.py')
 weather = importlib.util.module_from_spec(spec)
@@ -10,7 +11,7 @@ spec.loader.exec_module(weather)
 
 class ForecastTests(unittest.TestCase):
     def test_current_weather_icon_and_centred_spacing(self):
-        config=yaml.safe_load((Path(__file__).parents[1]/'dashboards/echo-weather-view.yaml').read_text())
+        config=load_dashboard(Path(__file__).parents[1]/'dashboards/echo-weather-view.yaml')
         tile=config['sections'][0]['cards'][0]
         self.assertTrue(tile['vertical'])
         self.assertEqual(tile['grid_options'],{'columns':6,'rows':1.85,'min_rows':1})
@@ -20,10 +21,12 @@ class ForecastTests(unittest.TestCase):
         self.assertIn('justify-content: center',styles['ha-tile-container$'])
 
     def test_graph_loader_preserves_forecast_chart(self):
-        config=yaml.safe_load((Path(__file__).parents[1]/'dashboards/echo-weather-view.yaml').read_text())
+        config=load_dashboard(Path(__file__).parents[1]/'dashboards/echo-weather-view.yaml')
         wrapper=config['sections'][0]['cards'][-1]
         self.assertEqual(wrapper['type'],'custom:echo-loading-card')
         self.assertEqual(wrapper['grid_options'],{'columns':24,'rows':3})
+        self.assertEqual(wrapper['forecast_status_entity'],'sensor.echo_hourly_forecast')
+        self.assertEqual(len(config['sections'][0]['cards']),3)
         chart=wrapper['card']
         self.assertEqual(chart['type'],'custom:apexcharts-card')
         self.assertEqual([s['name'] for s in chart['series']],['Daylight','Temperature','Chance of rain'])
@@ -61,7 +64,7 @@ class ForecastTests(unittest.TestCase):
 
     def test_forecast_card_horizons_and_existing_sizes(self):
         base=Path(__file__).parents[1]/'dashboards'
-        owner=yaml.safe_load((base/'echo-owner-home-section.yaml').read_text())
+        owner=load_dashboard(base/'echo-owner-home-section.yaml')
         self.assertEqual(owner['cards'][0]['cards'][1]['forecast_slots'],12)
         for device in (1,2):
             # These files contain !include directives elsewhere; only ignore
@@ -72,7 +75,7 @@ class ForecastTests(unittest.TestCase):
             card=guest['views'][0]['sections'][0]['cards'][1]
             self.assertEqual(card['forecast_slots'],12)
             self.assertEqual(card['forecast_type'],'hourly')
-        pane=yaml.safe_load((base/'echo-weather-view.yaml').read_text())
+        pane=load_dashboard(base/'echo-weather-view.yaml')
         daily=pane['sections'][0]['cards'][1]
         self.assertEqual(daily['forecast_type'],'daily')
         self.assertEqual(daily['forecast_slots'],7)

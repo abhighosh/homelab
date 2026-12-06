@@ -1,6 +1,7 @@
 services:
   glances:
-    image: nicolargo/glances:4.5.8-full
+    # Keep API v4 for Homepage; v5 changes both schema and authentication.
+    image: nicolargo/glances:4.5.10-full
     container_name: glances
     restart: unless-stopped
     pid: host

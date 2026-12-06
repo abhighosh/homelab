@@ -22,7 +22,8 @@ services:
       - docker-api
 
   glances-pi:
-    image: nicolargo/glances:4.5.8-full
+    # Keep API v4 for Homepage; v5 changes both schema and authentication.
+    image: nicolargo/glances:4.5.10-full
     container_name: glances-pi
     restart: unless-stopped
     pid: host
@@ -43,7 +44,7 @@ services:
       - metrics
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:v2.7.0
+    image: ghcr.io/gethomepage/homepage:v2.9.1
     # Pin split DNS rather than inheriting temporary pre-Tailscale boot DNS.
     # Docker's embedded resolver still resolves Compose service names.
     dns:

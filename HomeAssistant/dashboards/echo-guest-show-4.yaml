@@ -90,9 +90,13 @@ views:
         card_mod:
           style: !include echo-tall-media-style.yaml
         cards:
-          - type: media-control
-            entity: media_player.echo_show_4_guest_player
-            name: This Echo
+          - type: custom:echo-navigation-card
+            controls_only: true
+            playback_feedback: true
+            card:
+              type: media-control
+              entity: media_player.echo_show_4_guest_player
+              name: This Echo
             grid_options: {columns: 12, rows: 4}
           - type: custom:echo-jukebox-card
             mode: queue

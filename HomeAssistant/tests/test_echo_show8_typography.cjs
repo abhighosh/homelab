@@ -85,10 +85,13 @@ const home={views:[{path:'home',sections:[{type:'grid',cards:[
 ]}]}]};
 const roomy=Strategy.scoped(home,'echo_show_7').views[0].sections[0];
 assert.match(roomy.card_mod.style,/100dvh - 340px/);
-assert.match(roomy.card_mod.style,/--ha-section-grid-row-gap:12px/);
-assert.match(roomy.cards[0].card_mod.style,/gap:12px !important/);
+assert.match(roomy.card_mod.style,/--ha-section-grid-row-gap:8px/);
+assert.doesNotMatch(roomy.card_mod.style,/margin-top:4px/);
+assert.match(roomy.card_mod.style,/min-height:clamp\(72px,calc\(100dvh - 700px\),104px\)/);
+assert.match(roomy.cards[0].card_mod.style,/gap:8px !important/);
+assert.match(roomy.cards[0].card_mod.style,/100% - 32px/);
 assert.match(roomy.cards[0].card_mod.style,/grid-template-rows:156px 120px minmax\(0,1fr\)/);
-assert.match(roomy.cards[1].card_mod.style,/gap:12px !important/);
+assert.match(roomy.cards[1].card_mod.style,/gap:8px !important/);
 assert.match(roomy.cards[0].cards[0].card.card_mod.style,/padding:24px/);
 assert.match(roomy.cards[0].cards[0].card.card_mod.style,/--ha-icon-button-size:64px !important/);
 assert.match(roomy.cards[0].cards[0].card.card_mod.style,/--mdc-icon-size:44px !important/);

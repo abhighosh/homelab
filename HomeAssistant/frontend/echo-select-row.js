@@ -71,11 +71,20 @@ class EchoSelectRow extends HTMLElement {
     Object.assign(this._select, {
       label: this._config.name || state.attributes.friendly_name,
       value: state.state,
-      options: (state.attributes.options || []).map(value => ({ value, label: value })),
+      options: (state.attributes.options || []).map(value => ({ value, label: this._optionLabel(value) })),
       disabled: Boolean(busy) || ["unavailable", "unknown"].includes(state.state),
     });
     // HA's trigger has an intrinsic content width. Constrain only this instance.
     this._boundTrigger();
+  }
+
+  _optionLabel(value) {
+    // Keep stable helper values so saved per-Show selections and scripts do
+    // not need a disruptive migration merely to clarify a speaker's label.
+    const speakerSelector = /^input_select\.(?:echo_media_player|echo_show_\d+_owner_media_player)$/;
+    const labels = this._config.option_labels ||
+      (speakerSelector.test(this._config.entity) ? {Kitchen: 'Kitchen - Sonos'} : {});
+    return labels[value] || value;
   }
 
   async _boundTrigger() {

@@ -27,10 +27,14 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/../frontend/echo-jukebox-card.js'
  card._player='media_player.kitchen';card._queueId='kitchen';card._selected='Kitchen';card._revision=1;
  let busy=false,refreshes=0,payload;
  card._busy=v=>{busy=v;card._loading=v};card._message=()=>{};
+ card._showQueuePending=()=>{};
+ let paint;card._paintQueueFeedback=()=>new Promise(r=>paint=r);
  card._queue=async()=>refreshes++;
  let resolve;card._request=p=>{payload=p;return new Promise(r=>resolve=r)};
  const pending=card._queueAction(card._items[2],'move',-1);
- assert.equal(busy,true);assert.equal(payload.neighbour_id,'a');assert.equal(payload.selection,'Kitchen');
+ assert.equal(busy,true);assert.equal(payload,undefined);
+ paint();await new Promise(setImmediate);
+ assert.equal(payload.neighbour_id,'a');assert.equal(payload.selection,'Kitchen');
  const originalPayload=payload;await card._queueAction(card._items[1],'play_item');assert.equal(payload,originalPayload);
  let paintedBusy=false;
  card._applyQueueResult=result=>{paintedBusy=busy;assert.equal(result.items[1].id,'b')};

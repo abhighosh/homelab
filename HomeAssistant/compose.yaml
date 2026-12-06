@@ -1,7 +1,7 @@
 services:
   homeassistant:
     # Includes the official Hive 1.0.10 parser fix; no local backport needed.
-    image: ghcr.io/home-assistant/home-assistant:2026.10.4
+    image: ghcr.io/home-assistant/home-assistant:2026.12.0
     container_name: homeassistant
     restart: unless-stopped
     network_mode: host

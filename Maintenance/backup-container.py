@@ -41,8 +41,20 @@ was_running = details['State']['Running']
 try:
     if was_running:
         print(run('docker', 'stop', '--timeout', '90', name).strip(), 'stopped', flush=True)
+    # Mount only the selected application paths. Inheriting every volume also
+    # inherits unrelated recording disks/caches; Docker can reject a stopped
+    # container's tmpfs through --volumes-from (as with Frigate's /tmp/cache).
+    mounts = []
+    for mount in metadata['mounts']:
+        if mount['Type'] not in ('bind', 'volume'):
+            raise RuntimeError('Selected backup data must use a persistent bind or volume')
+        source = mount['Source'] if mount['Type'] == 'bind' else mount['Name']
+        mounts += ['--mount', 'type=' + mount['Type'] + ',src=' + source
+                   + ',dst=' + mount['Destination'] + ',readonly']
+    if not mounts:
+        raise RuntimeError('No persistent application-data mounts matched the requested paths')
     # Reuse the existing application's image; tar is required in that image.
-    run('docker', 'run', '--rm', '--network', 'none', '--volumes-from', name + ':ro',
+    run('docker', 'run', '--rm', '--network', 'none', *mounts,
         '--mount', 'type=bind,src=' + str(dest) + ',dst=/maintenance-backup',
         '--entrypoint', '/bin/sh', details['Image'], '-c',
         'umask 077; tar -czf /maintenance-backup/data.tar.gz "$@"', 'backup', *paths)

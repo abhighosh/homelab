@@ -5,6 +5,7 @@ class EchoNavigationCard extends HTMLElement {
     this.attachShadow({ mode: 'open' });
     this.shadowRoot.innerHTML = '<style>:host{display:block;height:100%;cursor:pointer;box-sizing:border-box} :host> :not(style){display:block;height:100%;min-width:0;box-sizing:border-box}</style>';
     this.addEventListener('click', event => {
+      if(this._config?.controls_only)return;
       if (this._isControlEvent(event)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -12,7 +13,7 @@ class EchoNavigationCard extends HTMLElement {
       window.dispatchEvent(new Event('location-changed'));
     }, { capture: true });
     this.addEventListener('keydown', event => {
-      if (event.composedPath()[0] === this &&
+      if (!this._config?.controls_only && event.composedPath()[0] === this &&
           (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault();
         this.click();
@@ -28,14 +29,15 @@ class EchoNavigationCard extends HTMLElement {
       ));
   }
   async setConfig(config) {
-    if (!config.card || !config.navigation_path?.startsWith('/')) {
+    if (!config.card || (!config.controls_only && !config.navigation_path?.startsWith('/'))) {
       throw new Error('A card and local navigation_path are required');
     }
     this._config = config;
     this._clearFeedback();
-    this.tabIndex = 0;
-    this.setAttribute('role', 'link');
-    this.setAttribute('aria-label', 'Open Media');
+    this.tabIndex = config.controls_only ? -1 : 0;
+    this.setAttribute('role', config.controls_only ? 'group' : 'link');
+    this.setAttribute('aria-label', config.controls_only ? 'Media controls' : 'Open Media');
+    this.style.cursor=config.controls_only?'default':'';
     const helpers = await window.loadCardHelpers();
     this._card?.remove();
     this._activeCardConfig = this._selectedCardConfig();
@@ -79,7 +81,8 @@ class EchoNavigationCard extends HTMLElement {
   _selectedCardConfig() {
     const selected=this._hass?.states[this._config.entity_selector]?.state;
     const entity=this._config.player_entities?.[selected];
-    return entity ? {...this._config.card,entity,name:selected} : this._config.card;
+    const name = entity === 'media_player.kitchen' ? 'Kitchen - Sonos' : selected;
+    return entity ? {...this._config.card,entity,name} : this._config.card;
   }
   _playerHass() {
     const hass = this._hass;
@@ -92,22 +95,33 @@ class EchoNavigationCard extends HTMLElement {
         media_next_track: 'Next track…', media_previous_track: 'Previous track…'};
       const observed = domain === 'media_player' && labels[service];
       const request = observed ? this._startFeedback(service, labels[service]) : null;
+      this._notifyQueue(request,'started');
       try {
-        return await hass.callService(domain, service, ...args);
+        const result=await hass.callService(domain, service, ...args);
+        this._notifyQueue(request,'completed');
+        return result;
       } catch (error) {
+        this._notifyQueue(request,'failed');
         if (request && this._pending === request) this._finishFeedback('Playback request failed');
         throw error;
       }
     }};
   }
+  _notifyQueue(request,stage){
+    if(!request || !['media_next_track','media_previous_track'].includes(request.service))return;
+    window.dispatchEvent(new CustomEvent('echo-playback-change',{
+      detail:{entity:request.entity,service:request.service,stage},
+    }));
+  }
   _startFeedback(service, label) {
     this._clearFeedback();
-    const before = this._hass.states[(this._activeCardConfig || this._config.card).entity];
+    const entity=(this._activeCardConfig || this._config.card).entity;
+    const before = this._hass.states[entity];
     const intent = service === 'media_play_pause'
       ? (['playing', 'buffering'].includes(before?.state) ? 'media_pause' : 'media_play')
       : service;
     if (service === 'media_play_pause') label = intent === 'media_pause' ? 'Pausing…' : 'Starting playback…';
-    const request = this._pending = {service, intent, before};
+    const request = this._pending = {service, intent, before, entity};
     this._setTitle(label);
     this._feedbackTimer = setTimeout(() => {
       if (this._pending === request) this._finishFeedback('Playback not confirmed');
@@ -134,6 +148,7 @@ class EchoNavigationCard extends HTMLElement {
         (pending.service === 'media_stop' && ['idle', 'off'].includes(state.state))) {
       this._clearFeedback();
       this._setTitle();
+      this._notifyQueue(pending,'confirmed');
     }
   }
   _setTitle(label) {

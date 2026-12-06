@@ -1,6 +1,6 @@
 services:
   nest-relay:
-    image: bluenviron/mediamtx:1.21.3
+    image: bluenviron/mediamtx:1.22.1
     container_name: frigate-nest-relay
     # Startup is owned by frigate-stack.service, which verifies the media mount.
     restart: "no"
@@ -59,7 +59,7 @@ services:
       start_period: 30s
 
   go2rtc-kiosk-proxy:
-    image: nginx:1.29.8-alpine
+    image: nginx:1.31.10-alpine
     container_name: frigate-go2rtc-kiosk-proxy
     restart: "no"
     depends_on:
@@ -81,7 +81,7 @@ services:
 
   frigate:
     # Pin the reviewed maintenance release; upgrades are staged separately.
-    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    image: ghcr.io/blakeblackshear/frigate:0.18.4
     container_name: frigate
     restart: "no"
     stop_grace_period: 30s

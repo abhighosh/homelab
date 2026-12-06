@@ -1,6 +1,22 @@
 // One dashboard design, device-local selection. HA's supported strategy API
 // resolves the common YAML once at load; no ongoing polling or DOM rewriting.
 class EchoOwnerStrategy extends HTMLElement {
+  static withPlaybackFeedback(config){
+    const result=JSON.parse(JSON.stringify(config));
+    const wrap=value=>{
+      if(Array.isArray(value))return value.map(wrap);
+      if(!value || typeof value!=='object')return value;
+      if(value.type==='custom:echo-navigation-card')return value;
+      if(value.type==='media-control'){
+        const {grid_options,...card}=value;
+        return {type:'custom:echo-navigation-card',controls_only:true,playback_feedback:true,
+          ...(grid_options?{grid_options}:{}),card};
+      }
+      return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,wrap(v)]));
+    };
+    result.views=(result.views||[]).map(view=>['media','music'].includes(view.path)?wrap(view):view);
+    return result;
+  }
   static homeExtras(media, device) {
     const native = Boolean(device);
     return {type:'grid',echo_home_extras:true,columns:1,square:false,cards:[
@@ -279,13 +295,14 @@ class EchoOwnerStrategy extends HTMLElement {
           // Keep one gap size across both nested grids and their section.
           if (section.cards?.[0]?.type === 'grid' && section.cards?.[1]?.columns === 5) {
             this.appendStyle(section, `
-              :host{--ha-section-grid-row-gap:12px;--ha-section-grid-column-gap:12px;--grid-card-gap:12px}
+              /* The Sections view already supplies 8px above this section. */
+              :host{--ha-section-grid-row-gap:8px;--ha-section-grid-column-gap:8px;--grid-card-gap:8px}
               .card:first-child{height:clamp(120px,calc(100dvh - 340px),460px) !important}
-              .card:nth-child(2){min-height:156px}
-              .card:nth-child(3){min-height:72px}
+              .card:nth-child(2){min-height:152px}
+              .card:nth-child(3){min-height:clamp(72px,calc(100dvh - 700px),104px)}
             `);
             for (const grid of section.cards.filter(c => c.type === 'grid')) {
-              this.appendStyle(grid, '#root{gap:12px !important}');
+              this.appendStyle(grid, '#root{gap:8px !important}');
             }
             const top = section.cards[0];
             this.appendStyle(top, `
@@ -325,12 +342,12 @@ class EchoOwnerStrategy extends HTMLElement {
             if (media && !top.cards.some(c=>c.echo_home_extras)) {
               const rail = this.homeExtras(media, device);
               for (const card of rail.cards) this.show8Typography(card);
-              this.appendStyle(rail, ':host{height:100%;min-height:0} #root{height:100%;grid-template-rows:repeat(4,minmax(0,1fr));gap:12px !important} #root>*{height:100%;min-height:0}');
+              this.appendStyle(rail, ':host{height:100%;min-height:0} #root{height:100%;grid-template-rows:repeat(4,minmax(0,1fr));gap:8px !important} #root>*{height:100%;min-height:0}');
               top.cards.push(rail);
               this.appendStyle(top, `
                 #root{--echo-home-original-artwork:min(460px,calc(100dvh - 340px));
-                  --echo-home-left-width:calc((100% - 24px - var(--echo-home-original-artwork)) / 1.85);
-                  grid-template-columns:minmax(0,var(--echo-home-left-width)) minmax(0,1fr) minmax(0,calc((100% - 48px) / 5)) !important}
+                  --echo-home-left-width:calc((100% - 16px - var(--echo-home-original-artwork)) / 1.85);
+                  grid-template-columns:minmax(0,var(--echo-home-left-width)) minmax(0,1fr) minmax(0,calc((100% - 32px) / 5)) !important}
                 #root>:nth-child(3){grid-area:1 / 2 / 4 / 3 !important}
                 #root>:last-child{grid-area:1 / 3 / 4 / 4 !important}
               `);
@@ -342,7 +359,7 @@ class EchoOwnerStrategy extends HTMLElement {
     return result;
   }
   static async generate(config, hass) {
-    const dashboard = await hass.callWS({type:'lovelace/config', url_path:'echo-owner-template'});
+    const dashboard = this.withPlaybackFeedback(await hass.callWS({type:'lovelace/config', url_path:'echo-owner-template'}));
     const bridge = window.kioskSatellite;
     if (!bridge?.getDeviceInfo) return this.responsiveHome(dashboard); // Keep desktop's shared selector.
     let info = await bridge.getDeviceInfo();

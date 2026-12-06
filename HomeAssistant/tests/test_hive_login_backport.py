@@ -2,9 +2,15 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from apyhiveapi.api.hive_api import HiveApi
+try:
+    from apyhiveapi.api.hive_api import HiveApi
+except ModuleNotFoundError as exc:
+    if exc.name != 'apyhiveapi':
+        raise
+    HiveApi = None
 
 
+@unittest.skipIf(HiveApi is None, 'Hive dependency tests require the Home Assistant image')
 class HiveLoginBackportTests(unittest.TestCase):
     def test_public_login_configuration_quote_formats(self):
         for quote in ("'", '"'):
@@ -25,6 +31,7 @@ class HiveLoginBackportTests(unittest.TestCase):
                                              'CLIID':'public-client','REGION':'eu-west-1_test'})
 
 
+@unittest.skipIf(HiveApi is None, 'Hive dependency tests require the Home Assistant image')
 class HiveAuthParserTests(unittest.IsolatedAsyncioTestCase):
     async def test_actual_authentication_uses_the_fixed_parser(self):
         from apyhiveapi import Auth
