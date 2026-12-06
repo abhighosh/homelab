@@ -43,11 +43,44 @@ Original stateless deployment copies are in Pi
 
 Separate follow-up: Pi Docker warns that memory/swap limits cannot be enforced.
 The running kernel command line explicitly contains `cgroup_disable=memory`.
-This boot setting was not changed as part of container maintenance; addressing
-it requires a separately reviewed boot-config change and reboot. Existing CPU
+This boot setting was not changed as part of container maintenance; the separately
+approved follow-up below subsequently enabled it and verified enforcement. Existing CPU
 and thread limits were retained. Final frontend regression run: all 16 JS test
 files pass; an obsolete inline-removal test was updated to assert the current
 four queue actions, current-track protection, read-only mode and scroll retention.
+
+### Pi memory-controller follow-up — completed 6 December 2026
+
+`enable-pi-memory-cgroups.py` validates the single-line firmware command file,
+preserves the existing boot arguments, backs it up to
+`/boot/firmware/cmdline.txt.before-memory-cgroups`, and atomically appends
+`cgroup_enable=memory`. Six regression tests cover preservation, idempotence,
+ordering and invalid-input rejection. It requires sudo and never reboots by itself.
+The user installed the change and rebooted; a repeated `--check` is a no-op.
+
+The firmware can still prepend `cgroup_disable=memory` to `/proc/cmdline`; the
+later explicit enable overrides it in Raspberry Pi's downstream kernel. Verify
+the actual `/sys/fs/cgroup/cgroup.controllers` list, not just the presence of the
+disable flag. After reboot it contains `memory`, and Docker reports no warnings.
+
+Docker had discarded the unsupported limits when the old voice containers were
+created. Recreated only Piper and Speech-to-Phrase from their existing Compose
+configuration, preserving credentials and data. Kernel `memory.max` now reports
+402653184 (384 MiB) and 1610612736 (1.5 GiB), respectively. No new memory limits
+were imposed on other applications. Both voice services remain running without
+OOM kills or restarts under these caps.
+
+A disposable network-isolated 64 MiB container confirmed enforcement: allocating
+96 MiB in a test child killed only that child, with `memory.events` recording an
+OOM kill. The test container was removed afterward. Both Wyoming describe calls
+passed; capped Piper synthesized 65,536 audio bytes without playing them. All Pi
+containers recovered, no system services failed, DNS and main HTTPS URLs passed,
+and the network boot recovery service completed successfully.
+
+Rollback, if ever needed: restore only the saved boot command file with
+`sudo cp /boot/firmware/cmdline.txt.before-memory-cgroups /boot/firmware/cmdline.txt`
+and reboot. Do not restore unrelated system configuration. This reverts the boot
+change, not the existing Compose voice limits.
 
 All affected stateful applications received stopped, gzip/tar-verified backups
 under `Maintenance/backups/<container>-20261206T...` on their respective host.
