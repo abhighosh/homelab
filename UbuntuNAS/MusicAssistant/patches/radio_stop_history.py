@@ -1,4 +1,4 @@
-"""Snapshot radio listening before stop teardown (reviewed on MA 2.10.15)."""
+"""Snapshot radio listening before stop teardown (MA 2.10.15 and 2.11.1)."""
 from pathlib import Path
 import py_compile
 
@@ -31,7 +31,7 @@ HELPER = '''    async def _record_stopped_radio(self, queue_id: str) -> None:
                 fully_played=False,
                 seconds_played=seconds,
                 is_playing=False,
-                userid=queue_data.userid,
+                userid=getattr(item, "userid", None) or queue_data.userid,
                 queue_id=queue_id,
                 user_initiated=self._is_user_initiated_play(queue_data, item.media_item),
             ), timeout=5)
@@ -45,6 +45,8 @@ HELPER = '''    async def _record_stopped_radio(self, queue_id: str) -> None:
 
 
 def patch_source(source):
+    if '    async def _handle_stop(\n' in source:
+        return patch_source_211(source)
     start = source.index('    async def _handle_stop(self, queue_id: str) -> None:\n')
     end = source.index('    @handle_play_action\n', start)
     section = source[start:end]
@@ -61,7 +63,34 @@ def patch_source(source):
     return prefix + HELPER + section + source[end:]
 
 
+def patch_source_211(source):
+    start = source.index('    async def _handle_stop(\n')
+    end = source.index('    def _step_to_index(\n', start)
+    section = source[start:end]
+    anchor = '        session_id = queue_data.session_id\n'
+    decorator = '    @handle_play_action(switched_off=SwitchedOffAction.RUN)\n'
+    prefix = source[:start]
+    if (section.count(anchor) != 1 or '_record_stopped_radio' in source
+            or not prefix.endswith(decorator)):
+        raise ValueError('2.11 stop lifecycle changed; review radio history patch')
+    # Snapshot before fake-pause/native stop clears the device's timing, retaining
+    # the upstream decorator, sleep-timer, permission and session teardown logic.
+    section = section.replace(anchor, '        await self._record_stopped_radio(queue_id)\n' + anchor)
+    return prefix[:-len(decorator)] + HELPER + decorator + section + source[end:]
+
+
 def patch_loader(source):
+    if '        if reset_enqueued:\n' in source:
+        anchor = ('        if reset_enqueued:\n'
+                  '            self._reset_enqueued_media_items(queue_data)\n')
+        types = 'in (MediaType.TRACK, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.ARTIST)'
+        if (source.count(anchor) != 1 or source.count(types) != 1
+                or '_record_stopped_radio' in source):
+            raise ValueError('2.11 enqueue lifecycle changed; review radio history patch')
+        source = source.replace(types, 'in (MediaType.TRACK, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.ARTIST, MediaType.RADIO)', 1)
+        return source.replace(anchor, '        if reset_enqueued:\n'
+                              '            await self._record_stopped_radio(queue_id)\n'
+                              '            self._reset_enqueued_media_items(queue_data)\n', 1)
     anchors = (
         '        # save the user requesting the playback (clear it for anonymous playback)\n',
         '        # the request resolved in time, so the queue plays for this user from here on\n',

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Steam Link compatibility after app updates
+
+[Timer]
+OnStartupSec=15s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+Unit=steamlink-library-compat.service
+
+[Install]
+WantedBy=timers.target

@@ -181,3 +181,10 @@
         href: http://100.104.142.83:7000
         target: _self
         siteMonitor: http://100.104.142.83:7000
+
+    - CourseStream:
+        icon: mdi-school
+        description: CourseStream development preview
+        href: http://100.104.142.83:7001
+        target: _self
+        siteMonitor: http://100.104.142.83:7001

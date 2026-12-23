@@ -10,6 +10,20 @@ spec.loader.exec_module(m)
 
 
 class PolicyTest(unittest.TestCase):
+    def test_update_keep_list_is_narrow_and_includes_timer(self):
+        root = pathlib.Path(__file__).parent
+        kept = {line.strip() for line in
+                (root/'deck-wifi-roaming-keep.conf').read_text().splitlines()
+                if line.strip() and not line.startswith('#')}
+        self.assertEqual(kept, {
+            '/etc/systemd/system/deck-wifi-roaming.service',
+            '/etc/systemd/system/deck-wifi-roaming.timer',
+            '/etc/systemd/system/timers.target.wants/deck-wifi-roaming.timer'})
+        installer = (root/'install-deck-wifi-roaming').read_text()
+        self.assertIn('/etc/atomic-update.conf.d/deck-wifi-roaming.conf', installer)
+        self.assertLess(installer.index('deck-wifi-roaming-keep.conf\" /etc/atomic'),
+                        installer.index('systemctl enable --now'))
+
     def test_reply_socket_is_shared(self):
         with patch.object(m.subprocess, 'check_output', return_value='OK\n') as call:
             self.assertEqual(m.run('wpa_cli', '-i', 'wlan0', 'status'), 'OK')

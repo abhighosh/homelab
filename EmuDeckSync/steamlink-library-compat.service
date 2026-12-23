@@ -1,0 +1,9 @@
+[Unit]
+Description=Check private Steam Link WebRTC compatibility library
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/homelab/steamlink-library-compat.py --quiet
+TimeoutStartSec=90
+UMask=0077
+NoNewPrivileges=yes

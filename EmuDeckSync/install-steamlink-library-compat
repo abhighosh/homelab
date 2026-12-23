@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(id -u) != 0 ]] || { echo 'Run as the Steam Deck user, without sudo' >&2; exit 1; }
+src=$(cd -- "$(dirname -- "$0")" && pwd)
+for command in python3 flatpak systemctl; do command -v "$command" >/dev/null; done
+flatpak info com.valvesoftware.SteamLink >/dev/null
+for file in steamlink-library-compat.py steamlink-library-compat.service steamlink-library-compat.timer; do
+    [[ -s "$src/$file" ]] || { echo "Missing installer input: $file" >&2; exit 1; }
+done
+install -d -m 755 "$HOME/.local/share/homelab" "$HOME/.config/systemd/user"
+install -m 644 "$src/steamlink-library-compat.py" "$HOME/.local/share/homelab/"
+python3 "$HOME/.local/share/homelab/steamlink-library-compat.py"
+install -m 644 "$src/steamlink-library-compat.service" "$src/steamlink-library-compat.timer" "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now steamlink-library-compat.timer
+systemctl --user start steamlink-library-compat.service
+echo 'Installed. Fully quit and reopen Steam Link before testing a stream.'

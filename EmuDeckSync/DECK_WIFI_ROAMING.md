@@ -21,6 +21,35 @@ if needed, without resetting the scan timer on every check. These persistent
 locations are intended to withstand normal updates, not guaranteed against
 resets or future API/backend changes. Errors leave ordinary Wi-Fi running.
 
+## Update persistence repair — 16 December 2026
+
+The SteamOS 3.9.8 update (build 20261208.2), installed on 14 December at
+21:53 GMT, removed the timer. The installed Valve keep list explicitly retains
+`/etc/systemd/system/*.service` and `*.wants/**` but **not `*.timer`**.
+The update backup contains all three original files; after the update the
+service and dangling enablement link survived, but the timer did not. The Deck
+consequently returned to NetworkManager's `simple:30:-65:300` at connection time.
+Our original expectation that the entire systemd configuration would survive
+was incorrect; `/etc` is selectively migrated, not preserved wholesale.
+
+`install-deck-wifi-roaming` now also installs
+`/etc/atomic-update.conf.d/deck-wifi-roaming.conf` from the versioned
+`deck-wifi-roaming-keep.conf`. It lists only the helper service, timer and
+enablement link. Valve's own keep list preserves these custom `.conf` files,
+so the rule itself carries forward. The Python helper remains in persistent
+`/var/lib`. No OS image unlock, broad `/etc/**` exception or network-profile
+change is necessary. The installer checks all inputs and validates both units
+before enabling the timer. The runtime policy itself is unchanged.
+
+Live repair: 16 December at 21:54 GMT. Service logged "Applied and verified
+home roaming policy", and subsequent timer checks succeeded. Preservation
+was checked against the device's actual updater rules; a future OS update
+has not been performed as part of this repair. Factory resets and upstream
+changes to the updater/interface still require review.
+
+A second, independent Steam Link relay/loader problem was found during this
+investigation; see [DECK_STEAMLINK_COMPAT.md](DECK_STEAMLINK_COMPAT.md).
+
 Install from the staged directory using `sudo bash install-deck-wifi-roaming`.
 Then activate the normal home profile:
 

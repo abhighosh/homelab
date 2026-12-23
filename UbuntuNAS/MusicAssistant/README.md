@@ -1,5 +1,83 @@
 # Music Assistant
 
+## 2.11.1 stable upgrade — 19 December 2026
+
+Production uses `homelab/music-assistant:2.11.1-radio-history-timeout180`, derived
+from the official stable 2.11.1 image. Kitchen - Sonos had a populated queue but
+Spotify stopped with `Source stalled: no audio for 20s`, followed by `0s buffered`
+on subsequent tracks. The underlying Soloist 2 buffering/sink deadlock is fixed
+upstream by [server PR 8554](https://github.com/music-assistant/server/pull/8554),
+included in this release. A temporary, same-version sink-gating backport was
+tested successfully through two automatic boundaries, then superseded by this
+stable upgrade at the user's request. No local Spotify patch is applied now.
+
+The BBC client now defines `Station.item_id` and `LiveStation.item_id` as the
+service ID (`id`), fixing the original Radio 4/browse mismatch upstream. The old
+`bbc_live_ids.py` is no longer applied. The radio-history snapshot is retained,
+adapted to 2.11.1's stop/fake-pause lifecycle and enqueued-item reset; snapshots
+prefer the playing item's owner over the queue's later owner. Preserve the
+native decorated stop action and teardown. The guarded media-resolution
+deadline patch remains at 180 seconds. Audio quality is unchanged.
+
+### Breaking-change review
+
+- The homelab's six `guest-echo-show-*` identities already use normal **User**
+  roles, with explicit `player_filter` and `provider_filter` restrictions. They
+  are not MA's temporary Guest-role/join-code accounts, so the upstream removal
+  of Guest-role player/queue control requires no role promotion or broader
+  access. Keep the filters; do not replace these with unrestricted accounts.
+- Sendspin 12 removes the legacy device-management API, not pairing/playback for
+  older clients. The existing legacy-client compatibility setting is retained;
+  device-side settings stay in Kiosk Satellite. No Echo credentials, IDs or fleet
+  settings are intentionally changed. The server's native player-split migration
+  also keeps `/data/settings.json.pre-player-split`; it is not a database backup.
+
+Verification: 15 local patch regression tests pass, and the derived image compiles
+the actual 2.11.1 patched modules. Production reports 2.11.1/schema 133 and is
+healthy. The Kitchen Show 8 and Study receivers reconnected with their existing
+IDs; powered-off Shows were not claimed as tested. All six restricted tokens
+retain exactly one player, are denied user administration and the Kitchen Sonos
+queue, and expose only the approved sources plus MA's native derived `builtin`
+source. A direct Spotify request under a restricted token is denied. The
+dashboard queue renderer and recent-history/Autoplay bridge both work; BBC live
+browse returns Radio 4 with `bbc_radio_fourfm`, which also resolves normally.
+
+On Kitchen - Sonos, the existing 251-item queue advanced through two automatic
+boundaries after seeking near each track's end, with no source-stall, zero-buffer
+or playback errors in the test log. Playback was stopped afterwards and volume
+restored to 12%. This validates the boundary failure, not uninterrupted long-term
+or every-device playback. Spotify's shared-client rate limits still caused brief
+startup retries; those are independent of the fixed audio buffering deadlock.
+
+The stopped, archive-verified pre-maintenance `/data` backup and old image metadata
+are on the NAS at
+`/home/abhi/Docker/Maintenance/backups/music-assistant-20261219T102635Z/`.
+Pre-2.11 deployment files are in
+`/home/abhi/Docker/MusicAssistant/backups/pre-2.11.1-20261219/`; the original
+2.10.15 deployment is also in `pre-spotify-buffering-20261219/` alongside it.
+The database migrates from schema 58 to 76. **Do not downgrade in place**: stop
+MA and restore the complete matching pre-upgrade data and old image together.
+Keep both old images and the verified backup until the upgrade is accepted.
+
+## Playback resolution timeout — 7 December 2026
+
+The derived image `homelab/music-assistant:2.10.15-radio-fixes-timeout180`
+also increases `PLAY_REQUEST_RESOLVE_TIMEOUT` from 60 to 180 seconds. This is
+the server deadline for resolving media for a play request (not just Spotify
+playlists); it does not change browser connection timeouts, audio buffering,
+Spotify backoff, retry counts, credentials or permissions. It gives cold
+playlist requests more time to survive Spotify HTTP 429 waits, but does not
+eliminate throttling or guarantee first-attempt success. A pending request may
+hold playback coordination longer; avoid submitting duplicate play requests.
+
+The guarded build patch fails if the upstream constant changes. Twelve local
+regression tests cover this and the existing BBC/radio-history fixes. Retain
+the previous `2.10.15-radio-fixes` image for rollback: select that image and
+recreate only Music Assistant without rebuilding. The pre-change Compose and
+Dockerfile are saved privately on the NAS under
+`/home/abhi/Docker/MusicAssistant/backups/pre-timeout180-20261207/`.
+No service data migration is intended by this same-version patch.
+
 ## Stable player-facing addresses — 10 November 2026
 
 Following provider recovery, playback to Kitchen still stalled. Spotify logged

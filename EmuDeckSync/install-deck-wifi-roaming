@@ -2,12 +2,18 @@
 set -euo pipefail
 [[ $(id -u) == 0 ]] || { echo 'Run with sudo'; exit 1; }
 src=$(cd -- "$(dirname -- "$0")" && pwd)
-for command in python3 nmcli wpa_cli systemctl; do command -v "$command" >/dev/null; done
+for command in python3 nmcli wpa_cli systemctl systemd-analyze; do command -v "$command" >/dev/null; done
+for file in deck-wifi-roaming.py deck-wifi-roaming.service deck-wifi-roaming.timer deck-wifi-roaming-keep.conf; do
+    [[ -s "$src/$file" ]] || { echo "Missing installer input: $file" >&2; exit 1; }
+done
 install -d -o root -g root -m 755 /var/lib/deck-wifi-roaming
 install -o root -g root -m 644 "$src/deck-wifi-roaming.py" /var/lib/deck-wifi-roaming/
 install -o root -g root -m 644 "$src/deck-wifi-roaming.service" "$src/deck-wifi-roaming.timer" /etc/systemd/system/
+install -d -o root -g root -m 755 /etc/atomic-update.conf.d
+install -o root -g root -m 644 "$src/deck-wifi-roaming-keep.conf" /etc/atomic-update.conf.d/deck-wifi-roaming.conf
+systemd-analyze verify /etc/systemd/system/deck-wifi-roaming.service /etc/systemd/system/deck-wifi-roaming.timer
 systemctl daemon-reload
 systemctl enable --now deck-wifi-roaming.timer
 systemctl start deck-wifi-roaming.service
-echo 'Installed. No Wi-Fi profile was changed or reconnected.'
+echo 'Installed, including SteamOS update preservation. No Wi-Fi profile was changed or reconnected.'
 python3 /var/lib/deck-wifi-roaming/deck-wifi-roaming.py

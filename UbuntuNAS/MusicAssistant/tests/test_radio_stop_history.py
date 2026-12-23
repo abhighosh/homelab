@@ -51,6 +51,40 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         await self.tracker._record_stopped_radio('echo')
         self.assertEqual(self.writer.await_count, 2)
 
+    async def test_snapshot_prefers_current_item_owner_on_newer_server(self):
+        self.item.userid = 'original-item-owner'
+        self.data.userid = 'next-queue-owner'
+        await self.tracker._record_stopped_radio('echo')
+        self.assertEqual(self.writer.call_args.kwargs['userid'], 'original-item-owner')
+
+    def test_211_stop_keeps_action_decorator_and_snapshots_before_teardown(self):
+        decorator = '    @handle_play_action(switched_off=SwitchedOffAction.RUN)\n'
+        source = (decorator + '    async def _handle_stop(\n'
+                  '        self, queue_id: str, keep_sleep_timer: bool = False, pause: bool = False\n'
+                  '    ) -> None:\n'
+                  '        session_id = queue_data.session_id\n'
+                  '        await self.mass.players._handle_cmd_stop(queue_id)\n'
+                  '        self._end_session(queue_data, session_id)\n'
+                  '    def _step_to_index(\nnext_method\n')
+        result = patch.patch_source(source)
+        self.assertIn(decorator + '    async def _handle_stop(', result)
+        self.assertNotIn(decorator + '    async def _record_stopped_radio', result)
+        stop = result[result.index('    async def _handle_stop('):]
+        self.assertLess(stop.index('await self._record_stopped_radio'), stop.index('session_id ='))
+        with self.assertRaises(ValueError): patch.patch_source(result)
+        with self.assertRaises(ValueError): patch.patch_source(source.replace(decorator, ''))
+
+    def test_211_loader_snapshots_before_replacing_explicit_radio_bookkeeping(self):
+        source = ('in (MediaType.TRACK, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.ARTIST)\n'
+                  '        if reset_enqueued:\n'
+                  '            self._reset_enqueued_media_items(queue_data)\n'
+                  '        queue_data.enqueued_media_items.extend(enqueued_items)\n')
+        result = patch.patch_loader(source)
+        self.assertLess(result.index('await self._record_stopped_radio'),
+                        result.index('self._reset_enqueued_media_items'))
+        self.assertIn('MediaType.ARTIST, MediaType.RADIO)', result)
+        with self.assertRaises(ValueError): patch.patch_loader(result)
+
     def test_loader_snapshots_before_overwriting_owner(self):
         source = ('        # save the user requesting the playback (clear it for anonymous playback)\n'
                   '        playback_user = get_current_user()\n'

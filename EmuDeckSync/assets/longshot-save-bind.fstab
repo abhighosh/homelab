@@ -1,0 +1,2 @@
+# Template only: replace all placeholders before use. See LONGSHOT_SAVE_SYNC.md.
+/mnt/<SSD_UUID>/Emulation/storage/additional-emulator/nand/user/save/0000000000000000/<EMULATOR_PROFILE>/<TITLE_ID> /home/gaming/.local/share/longshot/profiles/default/saves/save/<LONGSHOT_ACCOUNT> none bind,nofail,x-systemd.automount,x-systemd.requires-mounts-for=/mnt/<SSD_UUID> 0 0

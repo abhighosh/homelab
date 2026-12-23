@@ -1,5 +1,49 @@
 # Container maintenance
 
+## 19 December 2026 — Music Assistant stable playback fix
+
+Upgraded only Music Assistant from 2.10.15 to stable 2.11.1 after Kitchen - Sonos
+Spotify playback stalled at track boundaries. Production uses the upstream
+Soloist 2 fix, not the temporary local buffering backport. BBC station-ID handling
+is now fixed upstream too. The reviewed radio-history snapshot and 180-second
+media-resolution deadline remain in the derived image; 15 regression tests pass.
+
+Reviewed the release's Guest-role and Sendspin 12 changes against actual accounts
+and receivers. Existing per-Echo identities already have filtered User roles;
+no promotions, unrestricted accounts or new permissions were added. All six
+guest tokens passed speaker-isolation/admin-denial checks, and a direct Spotify
+lookup was refused. Online Kitchen Show 8 and Study receivers reconnected with
+the same player IDs. The dashboard queue/history bridge and native BBC Radio 4
+browse/resolution checks passed. Two automatic Kitchen Sonos track transitions
+passed at low volume (seeking near track ends); the existing queue was retained,
+then stopped and its original 12% volume restored. No post-test source-stall or
+playback errors were found. Longer listening remains a separate acceptance test.
+
+Verified stopped backup on the NAS:
+`/home/abhi/Docker/Maintenance/backups/music-assistant-20261219T102635Z/`.
+Keep its old image with it: the upgrade migrates music DB 58→76 and auth DB 5→6,
+so rollback requires matching old data and image, not an in-place downgrade.
+See `UbuntuNAS/MusicAssistant/README.md` for deployment copies and limitations.
+
+## 12 December 2026 — Home Assistant security update
+
+Updated Home Assistant Core from 2026.12.0 to 2026.12.2 following the
+`homeassistant_alerts` repair `orjson.markdown_homeassistant`. The alert requests
+2026.12.2 or later because that release replaces the vulnerable JSON library.
+Only Home Assistant's pinned image changed; other services and the outstanding
+Music Assistant timeout changes were left untouched.
+
+A verified stopped `/config` archive, deployment metadata and previous Compose
+file are retained privately at
+`Maintenance/backups/homeassistant-20261212T105514Z/`. Keep the old image with
+this backup; if rollback becomes necessary, restore matching stopped data rather
+than assuming newer runtime state is safe to downgrade in place.
+
+Post-update checks: running Core reports 2026.12.2; container healthy; HTTPS
+returns 200; Repairs API returns no issues. Hive, Hue, MQTT and Music Assistant
+configuration entries all report `loaded`. No startup ERROR/CRITICAL entries
+were found in the initial log check. No devices were actuated by verification.
+
 ## 6 December 2026
 
 Staged upgrades on the Pi and NAS after reviewing upstream release notes:

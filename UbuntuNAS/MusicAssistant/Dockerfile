@@ -1,8 +1,9 @@
-FROM ghcr.io/music-assistant/server:2.10.15
+FROM ghcr.io/music-assistant/server:2.11.1
 
-# Temporary upstream BBC browse fix; remove once the base image includes it.
-COPY patches/bbc_live_ids.py /tmp/bbc_live_ids.py
+# BBC service IDs and Spotify/Soloist track transitions are fixed upstream.
+# Retain the reviewed radio-history snapshot and bounded resolution deadline.
 COPY patches/radio_stop_history.py /tmp/radio_stop_history.py
-RUN /app/venv/bin/python /tmp/bbc_live_ids.py && \
-    /app/venv/bin/python /tmp/radio_stop_history.py && \
-    rm /tmp/bbc_live_ids.py /tmp/radio_stop_history.py
+COPY patches/play_request_timeout.py /tmp/play_request_timeout.py
+RUN /app/venv/bin/python /tmp/radio_stop_history.py && \
+    /app/venv/bin/python /tmp/play_request_timeout.py && \
+    rm /tmp/radio_stop_history.py /tmp/play_request_timeout.py
