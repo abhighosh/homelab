@@ -1,0 +1,15 @@
+[Unit]
+Description=Steam Deck display selection and idle TV recovery
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=6
+
+[Service]
+Type=exec
+ExecCondition=/bin/sh -c '! systemctl --user is-active --quiet steam-deck-display-early.service'
+ExecStart=%h/.local/bin/steam-deck-display watch
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+UMask=0077

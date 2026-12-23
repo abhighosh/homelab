@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+# Called by GNOME, not an SSH login: import the real, current display identity.
+for name in DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; do
+    if printenv "$name" >/dev/null; then
+        systemctl --user import-environment "$name"
+    fi
+done
+exec systemctl --user start app-steam.service

@@ -1,0 +1,168 @@
+#!/usr/bin/python3
+"""Refresh only a managed, idle Steam client; never terminate a running game.
+
+Run as gaming before sleep and after resume, outside system-sleep hooks (which
+run with user sessions frozen). No portal permissions or certificates are edited.
+"""
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+UNIT = "app-steam.service"
+
+
+def command(args, timeout=6):
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+
+
+class Session:
+    def __init__(self, runtime, uid=None, proc=Path("/proc"), run=command):
+        self.runtime = Path(runtime)
+        self.uid = os.getuid() if uid is None else uid
+        self.proc = proc
+        self.run = run
+        self.marker = self.runtime / "steam-sleep-session.json"
+
+    def active(self, unit=UNIT):
+        return self.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
+
+    def boot(self):
+        return (self.proc / "sys/kernel/random/boot_id").read_text().strip()
+
+    def saved(self):
+        try:
+            return json.loads(self.marker.read_text()) == {"boot_id": self.boot(), "restart": True}
+        except (OSError, ValueError):
+            return False
+
+    def processes(self):
+        """Return (busy, any Steam client). Fail closed on unreadable user tasks."""
+        steam = False
+        for path in self.proc.iterdir():
+            if not path.name.isdigit():
+                continue
+            try:
+                if path.stat().st_uid != self.uid:
+                    continue
+                comm = (path / "comm").read_text().strip()
+                if comm == "reaper":
+                    return True, steam
+                # Zombies have no environment and cannot be running a game.
+                if "\nState:\tZ" in (path / "status").read_text():
+                    continue
+                steam |= comm == "steam"
+                try:
+                    raw_env = (path / "environ").read_bytes()
+                except PermissionError:
+                    # PAM, ssh-agent and the user manager intentionally hide
+                    # their environment. They are outside the unit we stop.
+                    # Unreadable tasks INSIDE Steam's cgroup remain a blocker.
+                    groups = (path / "cgroup").read_text().splitlines()
+                    if any(UNIT in line.split("/") for line in groups):
+                        return True, steam
+                    continue
+                env = dict(entry.split(b"=", 1) for entry in
+                           raw_env.split(b"\0") if b"=" in entry)
+                if any(env.get(key, b"0") not in (b"", b"0", b"753")
+                       for key in (b"SteamAppId", b"SteamGameId")):
+                    return True, steam
+            except FileNotFoundError:
+                continue  # A process exited during inspection.
+            except (OSError, ValueError):
+                return True, steam
+        return False, steam
+
+    def idle(self):
+        busy, _ = self.processes()
+        if busy:
+            return False
+        sinks = self.run(["pactl", "--format=json", "list", "sinks"])
+        if sinks.returncode:
+            return False
+        # Even a silent/IDLE stream must not be disconnected.
+        if any(s.get("name") == "steam-streaming-playback" for s in json.loads(sinks.stdout)):
+            return False
+        return True
+
+    def prepare(self):
+        if self.saved() and not self.active():
+            print("Steam already prepared; retaining resume marker.")
+            return
+        self.marker.unlink(missing_ok=True)
+        if not self.active() or not self.idle():
+            print("Leaving Steam unchanged: not managed/running, busy, or status uncertain.")
+            return
+        # Recheck immediately before stopping; never use pkill or a forced kill.
+        if not self.idle():
+            print("Steam became busy; leaving it running.")
+            return
+        self.marker.write_text(json.dumps({"boot_id": self.boot(), "restart": True}))
+        self.marker.chmod(0o600)
+        result = self.run(["systemctl", "--user", "stop", UNIT], timeout=70)
+        if result.returncode or self.active():
+            print("Idle Steam stop did not complete; no forced termination requested.")
+        else:
+            print("Stopped idle Steam; will start a fresh session after resume.")
+
+    def resume(self):
+        if not self.saved():
+            self.marker.unlink(missing_ok=True)
+            print("No idle Steam session to restore.")
+            return
+        if not self.active("graphical-session.target"):
+            print("No graphical session; not starting Steam headlessly.")
+            return
+        if self.active():
+            self.marker.unlink(missing_ok=True)
+            print("Steam already running; no restart needed.")
+            return
+        busy, steam = self.processes()
+        if busy or steam:
+            print("Existing game/client or uncertain state; not starting another Steam.")
+            return
+        # Bounded readiness wait, not a dependency on system network-online.target
+        # from a user manager. A network outage must not hang wake indefinitely.
+        self.run(["nm-online", "-q", "--timeout=15"], timeout=17)
+        # A newly installed permanent unit may have been shadowed by an older
+        # transient unit. Once the latter is collected, rebuild the unit cache.
+        reload_result = self.run(["systemctl", "--user", "daemon-reload"])
+        if reload_result.returncode:
+            print("Steam unit reload failed; resume marker retained.")
+            return
+        result = self.run(["systemctl", "--user", "start", UNIT], timeout=15)
+        if result.returncode == 0 and self.active():
+            self.marker.unlink(missing_ok=True)
+            print("Fresh Steam session started after resume.")
+        else:
+            print(f"Steam start failed ({result.returncode}); resume marker retained. "
+                  f"{result.stderr.strip()[:320]}")
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("prepare", "resume", "check"):
+        raise SystemExit("Usage: steam-sleep-session prepare|resume|check")
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    if os.getuid() == 0 or runtime.stat().st_uid != os.getuid():
+        raise SystemExit("Run as the graphical user with its own XDG_RUNTIME_DIR.")
+    os.umask(0o077)
+    with (runtime / "steam-sleep-session.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        session = Session(runtime)
+        try:
+            if sys.argv[1] == "check":
+                print(json.dumps({"managed_steam_active": session.active(),
+                                  "safe_to_refresh": session.idle(),
+                                  "resume_marker": session.saved()}))
+            else:
+                getattr(session, sys.argv[1])()
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            # Sleep must still work if diagnostics/control fail. Never escalate
+            # from a timeout to killing processes or resetting permissions.
+            print(f"Steam lifecycle deferred: {type(exc).__name__}.")
+
+
+if __name__ == "__main__":
+    main()

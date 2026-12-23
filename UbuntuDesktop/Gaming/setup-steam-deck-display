@@ -1,0 +1,23 @@
+#!/bin/sh
+# Run as gaming, from the directory containing these staged files.
+set -eu
+cd "$(dirname "$0")"
+test "$(id -un)" = gaming
+test "$HOME" = /home/gaming
+test -s "$HOME/.config/steam-deck-display.id"
+test -x /usr/local/libexec/steam-sleep-session
+gnome-shell --help-all | grep -q -- '--virtual-monitor'
+units="$HOME/.config/systemd/user"
+shell="$units/org.gnome.Shell@ubuntu.service.d"
+steam="$units/app-steam.service.d"
+install -d "$HOME/.local/bin" "$steam" "$shell"
+install -m 755 steam-deck-display "$HOME/.local/bin/"
+install -m 644 steam-deck-display.service "$units/"
+install -m 644 steam-deck-start.conf "$steam/91-deck-display.conf"
+install -m 644 steam-deck-shell.conf "$shell/91-deck-display.conf"
+trial="$shell/91-deck-native-trial.conf"
+if test -f "$trial" && cmp -s "$trial" steam-deck-shell.conf; then
+    mv -n "$trial" "$trial.disabled"
+fi
+# Never restart the compositor, Steam or a running trial. The user manager
+# reads the new units automatically at the next login.

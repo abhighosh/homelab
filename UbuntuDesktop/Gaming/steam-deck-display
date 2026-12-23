@@ -1,0 +1,204 @@
+#!/usr/bin/python3
+"""Native GNOME monitor switching for the gaming session."""
+import os
+import re
+import runpy
+from pathlib import Path
+import subprocess
+import sys
+import time
+from gi.repository import Gio, GLib
+
+NAME = "org.gnome.Mutter.DisplayConfig"
+PATH = "/org/gnome/Mutter/DisplayConfig"
+DECK = ("Meta-0", "MetaVendor", "MetaVirtualMonitor", "0x00")
+MODE = "1280x800@90.000"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+PRIMED = RUNTIME / "steam-deck-display.primed"
+DEVICE = Path.home() / ".config/steam-deck-display.id"
+GUARD = "/usr/local/libexec/steam-sleep-session"
+GRACE = 30
+
+
+def call(method, args=None):
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    return bus.call_sync(NAME, PATH, NAME, method, args, None,
+                         Gio.DBusCallFlags.NO_AUTO_START, 4000, None).unpack()
+
+
+def deck(verify=False):
+    serial, monitors, logical, _ = call("GetCurrentState")
+    if not any(m[0] == DECK and any(v[0] == MODE for v in m[1]) for m in monitors):
+        raise RuntimeError("Native Deck monitor not found")
+    if not verify and len(logical) == 1 and logical[0][5] == [DECK] and logical[0][2] == 1:
+        return
+    layout = [(0, 0, 1.0, 0, True, [(DECK[0], MODE, {})])]
+    # Verify (0) or apply temporarily (1); never save to monitors.xml.
+    call("ApplyMonitorsConfig", GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})",
+                                            (serial, 0 if verify else 1, layout, {})))
+
+
+def tv_modes(monitors):
+    for spec, modes, props in monitors:
+        if spec[:3] != ("HDMI-1", "SAM", "S90F"):
+            continue
+        candidates = [m for m in modes if m[1:3] == (3840, 2160)
+                      and 2 in m[5] and 49 <= m[3] <= 120.1]
+        return sorted(candidates, reverse=True, key=lambda m: (
+            m[0] == "3840x2160@119.880+vrr", round(m[3]), "+vrr" in m[0], m[3]))
+    return []
+
+
+def tv(verify=False):
+    modes = tv_modes(call("GetCurrentState")[1])
+    if not modes:
+        raise RuntimeError("No suitable Samsung output; keeping the current display")
+    mode = modes[0]
+    subprocess.run(["gdctl", "set", *(["-V"] if verify else []), "-L", "-M", "HDMI-1",
+                    "--mode", mode[0], "--color-mode", "bt2100", "--rgb-range", "auto",
+                    "--scale", "2", "--primary"], check=True, timeout=8)
+    print("TV mode verified:" if verify else "TV mode selected:", mode[0], flush=True)
+    return mode[3] < 119
+
+
+def idle():
+    # Use only the read-only method: the sleep hook holds its command lock
+    # while it waits for app-steam's ExecStartPre to complete on resume.
+    session = runpy.run_path(GUARD)["Session"](RUNTIME, os.getuid())
+    return session.idle() is True
+
+
+def prime():
+    # Never strand the TV on a disabled output if the watcher did not start.
+    if subprocess.run(["systemctl", "--user", "is-active", "--quiet",
+                       "steam-deck-display.service"], timeout=2).returncode:
+        return
+    if idle():
+        PRIMED.touch(mode=0o600)
+        deck()
+
+
+LOG = Path.home() / ".local/share/Steam/logs/remote_connections.txt"
+REQUEST = re.compile(r"Received streaming request (\w+) with device ID (\w+) from ")
+
+
+def accepted_deck(text, device):
+    matches = list(REQUEST.finditer(text))
+    if not matches:
+        return False
+    last = matches[-1]
+    return last[2] == device and bool(re.search(
+        rf"Responding to streaming request {re.escape(last[1])} from [^\n]+ with k_ERemoteDeviceStreamingSuccess",
+        text[last.end():]))
+
+
+class Monitor:
+    def __init__(self):
+        logical = call("GetCurrentState")[2]
+        self.remote = any(DECK in m[5] for m in logical)
+        self.idle_since = None
+        self.device = DEVICE.read_text().strip()
+        if not re.fullmatch(r"\w+", self.device):
+            raise ValueError("Invalid Steam Deck device ID")
+        try:
+            stat = LOG.stat()
+            self.offset, self.inode = stat.st_size, stat.st_ino
+        except FileNotFoundError:
+            self.offset, self.inode = 0, None
+        self.pending = ""
+        self.last_tick = time.monotonic()
+        self.priming = False
+        self.fallback = False
+        self.next_probe = 0
+
+    def event(self, monitor, file, other, event):
+        if LOG.name not in [f.get_basename() for f in (file, other) if f]:
+            return
+        self.read_requests()
+
+    def read_requests(self):
+        try:
+            with LOG.open("rb") as log:
+                stat = os.fstat(log.fileno())
+                if stat.st_ino != self.inode or stat.st_size < self.offset:
+                    self.offset, self.inode, self.pending = 0, stat.st_ino, ""
+                log.seek(max(self.offset, stat.st_size - 8192))
+                self.pending = (self.pending + log.read().decode(errors="replace"))[-8192:]
+                self.offset = log.tell()
+        except FileNotFoundError:
+            return
+        if accepted_deck(self.pending, self.device):
+            self.pending = ""
+            start = time.monotonic()
+            self.idle_since = None
+            self.priming = False
+            PRIMED.unlink(missing_ok=True)
+            self.remote = True
+            try:
+                deck()
+                print(f"Deck selected in {1000*(time.monotonic()-start):.1f} ms", flush=True)
+            except Exception as exc:
+                print(f"Deck switch failed: {exc}", flush=True)
+
+    def tick(self):
+        try:
+            # Recover missed filesystem notifications and rotations.
+            self.read_requests()
+            now = time.monotonic()
+            if PRIMED.exists():
+                PRIMED.unlink()
+                self.remote = self.priming = True
+                self.idle_since = None
+            if not self.remote:
+                if not self.fallback or now < self.next_probe:
+                    return True
+                self.next_probe = now + 20
+                modes = tv_modes(call("GetCurrentState")[1])
+                if not modes or modes[0][3] < 119 or not idle():
+                    return True
+                self.read_requests()
+                if not self.remote:
+                    self.fallback = tv()
+                return True
+            if now - self.last_tick < 5 and not self.priming:
+                return True
+            self.last_tick = now
+            if not idle():
+                self.idle_since = None
+                self.priming = False
+            elif self.idle_since is None:
+                self.idle_since = now
+            elif now - self.idle_since >= (8 if self.priming else GRACE):
+                # Do not restore across a fresh request while checking idle.
+                self.read_requests()
+                if self.idle_since is None:
+                    return True
+                self.fallback = tv()
+                self.remote = self.priming = False
+                print("TV restored after sustained idle", flush=True)
+        except Exception as exc:
+            self.idle_since = None
+            print(f"Idle recovery deferred: {exc}", flush=True)
+        return True
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["verify"]:
+        deck(verify=True)
+        tv(verify=True)
+    elif sys.argv[1:] == ["prime"]:
+        prime()
+    elif sys.argv[1:] == ["tv"]:
+        if not idle():
+            sys.exit("Steam is busy")
+        tv()
+    elif sys.argv[1:] == ["watch"]:
+        monitor = Monitor()
+        events = Gio.File.new_for_path(str(LOG.parent)).monitor_directory(
+            Gio.FileMonitorFlags.NONE, None)
+        events.set_rate_limit(5)
+        events.connect("changed", monitor.event)
+        GLib.timeout_add_seconds(1, monitor.tick)
+        GLib.MainLoop().run()
+    else:
+        sys.exit("Usage: steam-deck-display verify|prime|tv|watch")

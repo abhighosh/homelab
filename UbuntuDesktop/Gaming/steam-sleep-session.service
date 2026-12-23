@@ -1,0 +1,18 @@
+[Unit]
+Description=Refresh an idle Steam session across sleep
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+User=gaming
+Environment=XDG_RUNTIME_DIR=/run/user/1001
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus
+ExecStart=/usr/local/libexec/steam-sleep-session prepare
+ExecStop=/usr/local/libexec/steam-sleep-session resume
+RemainAfterExit=yes
+TimeoutStartSec=80
+TimeoutStopSec=40
+
+[Install]
+WantedBy=sleep.target

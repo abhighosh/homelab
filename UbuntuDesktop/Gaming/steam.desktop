@@ -2,8 +2,8 @@
 Type=Application
 Name=Steam Big Picture
 Comment=Console interface
-Exec=/usr/local/bin/steam-extest -gamepadui -pipewire
-TryExec=/usr/local/bin/steam-extest
+Exec=/usr/local/bin/steam-session-start
+TryExec=/usr/local/bin/steam-session-start
 Terminal=false
 OnlyShowIn=GNOME;
 X-GNOME-Autostart-enabled=true

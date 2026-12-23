@@ -12,6 +12,90 @@ The host uses native GNOME Wayland and starts Steam in Big Picture mode when
 tokens, and other per-user runtime state remain on the host and do not belong
 in this repository.
 
+## Steam Deck display switching — 23 December 2026
+
+Installed only for gaming. The GNOME Shell drop-in adds a native, persistent
+MetaVirtualMonitor (serial 0x00, 1280×800 at 90 Hz). Do not substitute a
+RecordVirtual/vmon stream: disabling its output crashed Mutter 50.1 in testing.
+Steam's service pulls in the watcher and briefly selects the Deck display before
+Steam starts for remembered PipeWire capture. On a local start expect a short
+TV blank while Steam obtains permission (about 8 seconds of idle time). The
+watcher never approves a portal dialog. If the display is unavailable, the
+optional pre-start command must not prevent Steam from starting.
+
+The watcher follows Steam's remote_connections.txt for an accepted request
+matching the Deck ID, not its IP. Keep the device ID in the gaming account's
+private ~/.config/steam-deck-display.id (mode 600, not in Git). For a new
+pairing, match the “Received streaming request” entry to a known Deck session
+before updating this file and restarting the watcher while idle.
+
+After a request, both game and streaming audio must be absent for at least
+30 seconds before TV recovery. Failed checks defer recovery. A sleeping S90F
+can expose only 4K60 after resume; the watcher prefers 119.88 Hz VRR, uses an
+available 4K HDR mode otherwise and checks for 120 Hz again while idle. All
+layout changes are temporary. No changes to monitors.xml or game settings.
+
+To reinstall, stage steam-deck-display, steam-deck-display.service,
+steam-deck-start.conf, steam-deck-shell.conf and setup-steam-deck-display
+together and run `sh setup-steam-deck-display` as gaming, after Steam autostart
+and the sleep guard are installed. Log out and back in when idle. Inspect
+`journalctl --user -u steam-deck-display -b`. Run
+`~/.local/bin/steam-deck-display verify` to check both modes without applying
+them, or use `tv` for manual idle recovery. To roll back when idle, stop the
+watcher, restore TV mode, rename only the two 91-deck-display.conf drop-ins
+under app-steam.service.d and org.gnome.Shell@ubuntu.service.d to .disabled,
+reload the user manager and log out/in. Never restart GNOME during gameplay.
+
+## Steam Link reliability — 19 December 2026
+
+A failed connection had two separate errors: the Deck rejected an expired Steam
+networking certificate, then connected directly over LAN but the host fell back
+to X11 capture because the native ScreenCast display selection needed approval.
+The Deck's roaming and private Steam Link library repairs were still active.
+Restarting Steam refreshed its networking state. The normal GNOME Share Screen
+dialog was approved with Remember checked; native PipeWire capture permission
+then survived another Steam restart. During an actual stream the host negotiated
+PipeWire capture and NVENC HEVC. A dormant PipeWire video node while idle is
+normal: Steam explicitly releases capture until streaming begins.
+
+`setup-steam-autostart` now installs a persistent **user** `app-steam.service`,
+with the same application identity used for that successful consent test.
+GNOME's autostart imports the current display environment through
+`steam-session-start`; menu/URI launches retain Extest and `-pipewire`.
+`setup-console-session` reuses this installer rather than overwriting it.
+
+`steam-sleep-session.service` uses systemd's documented sleep.target pre/post
+pattern, not a hook that tries talking to a frozen user manager. Before sleep,
+it stops only the managed, idle Steam session; after wake, it waits up to 15
+seconds for network readiness and restores only that session. A game runtime,
+nonzero game environment, Steam streaming audio sink (even silent), unreadable
+status, or unmanaged client prevents refresh. A deliberately closed Steam client
+is not reopened. There is no forced kill, scheduled mid-game restart, portal
+permission reset, certificate-validation bypass, or automatic permission click.
+This reduces stale long-lived client state; the exact upstream reason for the
+certificate's failure to refresh is not proven.
+
+Install on the host with `sudo ./setup-steam-autostart`. It does not restart
+current Steam or a stream. Read-only guard check, as gaming with its runtime/bus:
+`/usr/local/libexec/steam-sleep-session check`. Lifecycle messages are available
+with `journalctl -u steam-sleep-session.service`; Steam startup with
+`journalctl --user -u app-steam.service`. Regression tests:
+`python3 -m unittest discover -s UbuntuDesktop/Gaming -p 'test_steam*.py'`.
+Disable automatic idle refresh with
+`sudo systemctl disable steam-sleep-session.service` (without `--now`).
+
+Live validation at 22:45 GMT: idle Steam stopped before suspend at 22:45:09,
+Wake-on-LAN resumed the machine at 22:45:17 (before the fallback RTC alarm),
+the permanent Steam unit started automatically, and remembered ScreenCast
+permission restored at 22:45:22 without a dialog. The resume marker was cleared
+and the fallback alarm disarmed. The first migration trial exposed systemd's
+cached transient-unit definition; the resume helper now reloads unit definitions
+before starting. Protected desktop helper environments outside Steam's cgroup
+are not false game alarms; unreadable tasks inside it still block refresh.
+The 23 December permanent-service test verified automatic PipeWire capture at
+1280×800 after both reboot and suspend/resume. The first disconnect restored
+the Samsung at 119.88 Hz with HDR and VRR after 33 seconds of idle time.
+
 ## Cemu TV input and launcher cleanup — 3 November 2026
 
 The gaming account uses native Cemu with `Wii U Pro Controller` as player one.
